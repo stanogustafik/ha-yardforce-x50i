@@ -18,12 +18,6 @@ from custom_components.yardforce_x50i.mowap import (
 from .simulator import SimulatedMower
 
 
-@pytest.fixture
-async def mower() -> AsyncIterator[SimulatedMower]:
-    async with SimulatedMower() as simulated:
-        yield simulated
-
-
 def make_client(mower: SimulatedMower, **options: float) -> MowerClient:
     defaults = {"command_gap": 0, "reply_timeout": 0.2}
     return MowerClient(mower.host, mower.port, **(defaults | options))
@@ -52,6 +46,17 @@ async def test_update_with_split_replies(
 ) -> None:
     mower.split_replies = True
     assert (await client.update()).battery_level == 77
+
+
+async def test_mac_is_learned_from_replies(
+    mower: SimulatedMower, client: MowerClient
+) -> None:
+    mac, mower.mac = mower.mac, bytes(6)
+    await client.update()
+    assert client.mac is None
+    mower.mac = mac
+    await client.update()
+    assert client.mac == mac
 
 
 async def test_update_sends_only_reads(

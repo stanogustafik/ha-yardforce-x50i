@@ -39,6 +39,8 @@ COMMAND_GAP = 0.2
 
 _MIN_SILENCE_MARGIN = 5.0
 
+_STATUS = (Command.GET_STATE, Command.GET_WORK_MODE, Command.GET_BATTERY)
+
 _SETTINGS = (
     Command.GET_CUT_DAYS,
     Command.GET_SCHEDULE,
@@ -77,6 +79,8 @@ class MowerClient:
         self.host = host
         self.port = port
         self.data = MowerData()
+        self.mac: bytes | None = None
+        """MAC from the mower's replies, None while it reports only zeros."""
         self._connect_timeout = connect_timeout
         self._reply_timeout = reply_timeout
         self._default_heartbeat_interval = heartbeat_interval
@@ -165,23 +169,21 @@ class MowerClient:
 
     async def update(self) -> MowerData:
         """Read state, work mode and battery."""
-        for command in (
-            Command.GET_STATE,
-            Command.GET_WORK_MODE,
-            Command.GET_BATTERY,
-        ):
-            await self.request(command)
-        return self.data
+        return await self._read(_STATUS)
 
     async def update_settings(self) -> MowerData:
-        """Read the schedule, the clock and the sensor settings.
+        """Read the schedule, the clock and the sensor settings."""
+        return await self._read(_SETTINGS)
 
-        A mower may not support all of them. Settings without a reply are skipped, but
+    async def _read(self, commands: Collection[Command]) -> MowerData:
+        """Send several reads.
+
+        A mower may not support all of them. Commands without a reply are skipped, but
         if none is answered the last timeout is raised.
         """
         failure: MowerTimeoutError | None = None
         answered = False
-        for command in _SETTINGS:
+        for command in commands:
             try:
                 await self.request(command)
                 answered = True
@@ -315,6 +317,8 @@ class MowerClient:
             if frame.command in (HEARTBEAT_CLOUD, HEARTBEAT_DIRECT) and frame.data:
                 self._set_heartbeat_interval(frame.data[0])
             return False
+        if frame.mac and any(frame.mac):
+            self.mac = frame.mac
         changed = self.data.apply(frame)
         if (
             frame.group == Group.MOWER

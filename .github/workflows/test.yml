@@ -11,12 +11,27 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          # Oldest supported Home Assistant, see hacs.json.
+          - python: "3.13"
+            packages: pytest-homeassistant-custom-component==0.13.316
+          - python: "3.14"
+            # habluetooth is pinned to the version this Home Assistant release uses.
+            packages: pytest-homeassistant-custom-component==0.13.375 habluetooth==7.1.2
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
-      - run: pip install "pytest>=8" "pytest-asyncio>=0.24" "ruff>=0.8"
+          python-version: ${{ matrix.python }}
+      - run: pip install ${{ matrix.packages }} "ruff>=0.8"
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest
+
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
