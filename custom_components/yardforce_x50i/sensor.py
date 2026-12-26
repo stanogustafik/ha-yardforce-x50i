@@ -1,9 +1,10 @@
-"""Battery, detailed state and last fault."""
+"""Battery, detailed state, last fault and next scheduled start."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from enum import IntEnum
 
 from homeassistant.components.sensor import (
@@ -17,7 +18,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
-from .coordinator import MowerConfigEntry, MowerCoordinator
+from .coordinator import MowerConfigEntry, MowerCoordinator, MowerRuntimeData
 from .entity import MowerEntity
 from .mowap import ErrorCode, MowerData, StateCode
 
@@ -74,8 +75,10 @@ async def async_setup_entry(
 ) -> None:
     """Add the sensors."""
     async_add_entities(
-        MowerSensor(entry.runtime_data, description) for description in SENSORS
+        MowerSensor(entry.runtime_data.coordinator, description)
+        for description in SENSORS
     )
+    async_add_entities([NextStartSensor(entry.runtime_data)])
 
 
 class MowerSensor(MowerEntity, SensorEntity):
@@ -93,3 +96,24 @@ class MowerSensor(MowerEntity, SensorEntity):
     def native_value(self) -> StateType:
         """Return the current value."""
         return self.entity_description.value(self.coordinator.data)
+
+
+class NextStartSensor(MowerEntity, SensorEntity):
+    """When the schedule will start the mower next."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_translation_key = "next_start"
+
+    def __init__(self, runtime: MowerRuntimeData) -> None:
+        super().__init__(runtime.coordinator, "next_start")
+        self._schedule = runtime.schedule
+
+    @property
+    def available(self) -> bool:
+        """The schedule belongs to Home Assistant, so it is always available."""
+        return True
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return the next start, or None if nothing is planned."""
+        return self._schedule.next_start

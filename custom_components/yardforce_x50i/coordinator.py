@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable
+from dataclasses import dataclass
 import logging
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, EVENT_HOMEASSISTANT_STOP
@@ -14,9 +16,20 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .const import DOMAIN, UPDATE_INTERVAL
 from .mowap import Command, MowerClient, MowerData, MowerError, MowerTimeoutError
 
+if TYPE_CHECKING:
+    from .schedule import MowingSchedule
+
 _LOGGER = logging.getLogger(__name__)
 
-type MowerConfigEntry = ConfigEntry[MowerCoordinator]
+type MowerConfigEntry = ConfigEntry[MowerRuntimeData]
+
+
+@dataclass(slots=True)
+class MowerRuntimeData:
+    """What a loaded mower consists of."""
+
+    coordinator: MowerCoordinator
+    schedule: MowingSchedule
 
 
 class MowerCoordinator(DataUpdateCoordinator[MowerData]):
@@ -67,6 +80,25 @@ class MowerCoordinator(DataUpdateCoordinator[MowerData]):
 
     async def _handle_stop(self, _: Event) -> None:
         await self.client.close()
+
+    async def async_read_mower_schedule(self) -> dict[str, Any] | None:
+        """Read the schedule stored in the mower itself."""
+        try:
+            await self.client.request(Command.GET_CUT_DAYS)
+            await self.client.request(Command.GET_SCHEDULE)
+        except MowerError:
+            return None
+        data = self.client.data
+        if data.cut_days is None or data.schedule is None:
+            return None
+        return {
+            "days": sorted(data.cut_days),
+            "intervals": [
+                {"start": f"{i.start:%H:%M}", "end": f"{i.end:%H:%M}"}
+                for i in data.schedule
+                if i.start != i.end
+            ],
+        }
 
     async def async_execute(self, command: Awaitable[None]) -> None:
         """Run a client command and read the resulting state."""

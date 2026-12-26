@@ -22,7 +22,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the charging sensor."""
-    async_add_entities([ChargingSensor(entry.runtime_data)])
+    async_add_entities([ChargingSensor(entry.runtime_data.coordinator)])
 
 
 class ChargingSensor(MowerEntity, BinarySensorEntity):
