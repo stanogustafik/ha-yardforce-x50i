@@ -1,9 +1,9 @@
 """Read state, work mode and battery from a mower. Changes nothing on it.
 
 Run from the repository root, connected to the mower's hotspot:
-    python -m tools.probe
+    python tools/probe.py
 On the home network, pass the mower's IP address:
-    python -m tools.probe 192.168.1.50
+    python tools/probe.py 192.168.1.50
 """
 
 from __future__ import annotations
@@ -11,8 +11,15 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+from pathlib import Path
+import sys
 
-from custom_components.yardforce_x50i.mowap import (
+# Import the library on its own, because the integration around it needs Home Assistant.
+sys.path.append(
+    str(Path(__file__).parent.parent / "custom_components" / "yardforce_x50i")
+)
+
+from mowap import (  # noqa: E402
     DIRECT_HOST,
     DIRECT_PORT,
     Command,

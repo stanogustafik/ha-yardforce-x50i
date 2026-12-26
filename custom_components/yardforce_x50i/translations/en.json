@@ -1,0 +1,100 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Yard Force X50i",
+        "description": "Enter the mower's address. Keep the default if Home Assistant is connected to the mower's hotspot, otherwise use the mower's IP address in your network.",
+        "data": {
+          "host": "Address",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "IP address or host name of the mower."
+        }
+      },
+      "reconfigure": {
+        "title": "Yard Force X50i",
+        "description": "Enter the new address of the mower.",
+        "data": {
+          "host": "Address",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "IP address or host name of the mower."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to the mower. Check the address and that the mower is on and in WiFi range.",
+      "no_reply": "The connection works, but the mower did not reply. Check that this is the mower's address and close the MOWAP app."
+    },
+    "abort": {
+      "already_configured": "This mower is already set up.",
+      "another_mower": "A different mower answers at this address.",
+      "reconfigure_successful": "The address was changed."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "state": {
+        "name": "State",
+        "state": {
+          "running": "Running",
+          "returning_home": "Returning home",
+          "outside_boundary": "Outside the boundary",
+          "no_signal": "No boundary signal",
+          "lifted": "Lifted",
+          "slope": "Slope too steep",
+          "pit": "Stuck in a hole",
+          "low_battery": "Low battery",
+          "waiting": "Waiting",
+          "spare_time": "Outside mowing hours",
+          "close_cover": "Close the cover",
+          "charging": "Charging",
+          "cutting": "Mowing",
+          "trapped": "Trapped",
+          "standby": "Standby",
+          "manual_operation": "Manual operation needed",
+          "turned_over": "Turned over",
+          "m1_brake": "Motor M1 blocked",
+          "m2_brake": "Motor M2 blocked"
+        }
+      },
+      "last_fault": {
+        "name": "Last fault",
+        "state": {
+          "none": "None",
+          "low_battery": "Low battery",
+          "no_signal": "No boundary signal",
+          "outside_boundary": "Outside the boundary",
+          "pit": "Stuck in a hole",
+          "slope": "Slope too steep",
+          "lifted": "Lifted",
+          "m1_brake": "Motor M1 blocked",
+          "m2_brake": "Motor M2 blocked",
+          "turned_over": "Turned over",
+          "error1": "ERROR 1",
+          "error20l": "ERROR 20L",
+          "error21": "ERROR 21",
+          "error22": "ERROR 22",
+          "error23": "ERROR 23",
+          "error24": "ERROR 24",
+          "error3": "ERROR 3",
+          "error4": "ERROR 4",
+          "trapped": "Trapped",
+          "error20m": "ERROR 20M",
+          "i2c_error": "I2C ERROR",
+          "error20r": "ERROR 20R"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "no_reply": {
+      "message": "The mower did not confirm the command. It may still have carried it out."
+    },
+    "not_connected": {
+      "message": "The mower is not connected."
+    }
+  }
+}

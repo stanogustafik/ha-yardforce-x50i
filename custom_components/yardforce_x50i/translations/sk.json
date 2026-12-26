@@ -1,0 +1,100 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Yard Force X50i",
+        "description": "Zadajte adresu kosačky. Predvolenú ponechajte, ak je Home Assistant pripojený na hotspot kosačky, inak použite jej IP adresu vo vašej sieti.",
+        "data": {
+          "host": "Adresa",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "IP adresa alebo názov kosačky v sieti."
+        }
+      },
+      "reconfigure": {
+        "title": "Yard Force X50i",
+        "description": "Zadajte novú adresu kosačky.",
+        "data": {
+          "host": "Adresa",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "IP adresa alebo názov kosačky v sieti."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Ku kosačke sa nedá pripojiť. Skontrolujte adresu a či je kosačka zapnutá a v dosahu WiFi.",
+      "no_reply": "Spojenie funguje, ale kosačka neodpovedala. Skontrolujte, či je to jej adresa, a zatvorte aplikáciu MOWAP."
+    },
+    "abort": {
+      "already_configured": "Táto kosačka je už pridaná.",
+      "another_mower": "Na tejto adrese odpovedá iná kosačka.",
+      "reconfigure_successful": "Adresa bola zmenená."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "state": {
+        "name": "Stav",
+        "state": {
+          "running": "Beží",
+          "returning_home": "Vracia sa do stanice",
+          "outside_boundary": "Mimo ohraničenej plochy",
+          "no_signal": "Bez signálu vodiča",
+          "lifted": "Zdvihnutá",
+          "slope": "Príliš strmý svah",
+          "pit": "Uviaznutá v jame",
+          "low_battery": "Slabá batéria",
+          "waiting": "Čaká",
+          "spare_time": "Mimo času kosenia",
+          "close_cover": "Zatvorte kryt",
+          "charging": "Nabíja sa",
+          "cutting": "Kosí",
+          "trapped": "Uviazla",
+          "standby": "Pohotovosť",
+          "manual_operation": "Potrebný zásah",
+          "turned_over": "Prevrátená",
+          "m1_brake": "Zablokovaný motor M1",
+          "m2_brake": "Zablokovaný motor M2"
+        }
+      },
+      "last_fault": {
+        "name": "Posledná porucha",
+        "state": {
+          "none": "Žiadna",
+          "low_battery": "Slabá batéria",
+          "no_signal": "Bez signálu vodiča",
+          "outside_boundary": "Mimo ohraničenej plochy",
+          "pit": "Uviaznutá v jame",
+          "slope": "Príliš strmý svah",
+          "lifted": "Zdvihnutá",
+          "m1_brake": "Zablokovaný motor M1",
+          "m2_brake": "Zablokovaný motor M2",
+          "turned_over": "Prevrátená",
+          "error1": "ERROR 1",
+          "error20l": "ERROR 20L",
+          "error21": "ERROR 21",
+          "error22": "ERROR 22",
+          "error23": "ERROR 23",
+          "error24": "ERROR 24",
+          "error3": "ERROR 3",
+          "error4": "ERROR 4",
+          "trapped": "Uviazla",
+          "error20m": "ERROR 20M",
+          "i2c_error": "I2C ERROR",
+          "error20r": "ERROR 20R"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "no_reply": {
+      "message": "Kosačka príkaz nepotvrdila. Je možné, že ho aj tak vykonala."
+    },
+    "not_connected": {
+      "message": "Kosačka nie je pripojená."
+    }
+  }
+}
