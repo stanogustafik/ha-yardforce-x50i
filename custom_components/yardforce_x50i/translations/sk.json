@@ -86,6 +86,14 @@
           "i2c_error": "I2C ERROR",
           "error20r": "ERROR 20R"
         }
+      },
+      "next_start": {
+        "name": "Najbližšie plánované kosenie"
+      }
+    },
+    "switch": {
+      "schedule": {
+        "name": "Rozvrh kosenia"
       }
     }
   },

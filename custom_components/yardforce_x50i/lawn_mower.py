@@ -22,7 +22,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the mower."""
-    async_add_entities([YardForceMower(entry.runtime_data)])
+    async_add_entities([YardForceMower(entry.runtime_data.coordinator)])
 
 
 class YardForceMower(MowerEntity, LawnMowerEntity):

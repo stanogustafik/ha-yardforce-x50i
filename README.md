@@ -3,7 +3,7 @@
 Custom integration for the Yard Force X50i robotic mower, which uses the MOWAP app. It
 talks to the mower directly over WiFi, without the manufacturer's cloud.
 
-**Version 0.1.0 has not been tested on a real mower yet.** The protocol comes from static
+**The integration has not been tested on a real mower yet.** The protocol comes from static
 analysis of MOWAP 1.5.2.
 
 ## Before you install
@@ -38,7 +38,29 @@ Requires Home Assistant 2026.2 or newer.
 | Battery | Charge in percent |
 | Charging | Whether the mower is charging |
 | State | Detailed state, such as lifted, trapped or outside mowing hours |
+| Mowing schedule | Switch that turns the schedule in Home Assistant on and off, for example from a weather automation |
+| Next scheduled mowing | When the schedule starts the mower next |
 | Last fault | The last fault the mower announced. It stays after the fault is gone. |
+
+## Mowing schedule
+
+Administrators find **Mowing** (**Kosenie** in Slovak) in the sidebar. Set the times for
+each day there and turn the schedule on. It is off after installation.
+
+- Home Assistant starts the mower at the beginning of each time and sends it back at the
+  end. Runs you start yourself outside these times are left alone.
+- A start is skipped when the mower reports a problem or cannot be started within
+  5 minutes, so it does not set off when somebody switches it on later.
+- Nothing is started while Home Assistant is not running, and a missed start is not made up
+  for. A due return is, for up to an hour.
+- The mower can store a schedule of its own, which may start it at other times. The panel
+  shows it. Turn off all mowing days in the MOWAP app to avoid this.
+
+Two things are still to be confirmed on a real mower: that it starts on command while its
+own schedule is off, and whether it goes on mowing after recharging within a scheduled
+time.
+
+## Safety
 
 Starting the mower spins up the blades. Guard automations with conditions, and try it for
 the first time with the mower in sight.

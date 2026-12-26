@@ -1,13 +1,11 @@
 """The integration inside a real Home Assistant core, against the simulated mower."""
 
-import asyncio
-from collections.abc import Callable
 from datetime import timedelta
 import json
 from pathlib import Path
 
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
-from homeassistant.const import CONF_HOST, CONF_PORT, STATE_UNAVAILABLE
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
@@ -21,9 +19,12 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.yardforce_x50i.const import DOMAIN
-from custom_components.yardforce_x50i.mowap import ErrorCode, StateCode, client
+from custom_components.yardforce_x50i.mowap import ErrorCode, StateCode
 
+from .conftest import address, value, wait_until
 from .simulator import SimulatedMower
+
+pytestmark = pytest.mark.usefixtures("fast_client")
 
 MOWER = "lawn_mower.yard_force_x50i"
 BATTERY = "sensor.yard_force_x50i_battery"
@@ -32,43 +33,6 @@ FAULT = "sensor.yard_force_x50i_last_fault"
 CHARGING = "binary_sensor.yard_force_x50i_charging"
 
 TRANSLATIONS = Path(__file__).parent.parent / f"custom_components/{DOMAIN}/translations"
-
-
-@pytest.fixture(autouse=True)
-def fast_client(monkeypatch: pytest.MonkeyPatch) -> None:
-    defaults = client.MowerClient.__init__.__kwdefaults__
-    monkeypatch.setitem(defaults, "command_gap", 0)
-    monkeypatch.setitem(defaults, "reply_timeout", 0.1)
-
-
-def address(mower: SimulatedMower) -> dict[str, str | int]:
-    return {CONF_HOST: mower.host, CONF_PORT: mower.port}
-
-
-@pytest.fixture
-async def entry(hass: HomeAssistant, mower: SimulatedMower) -> MockConfigEntry:
-    config_entry = MockConfigEntry(
-        domain=DOMAIN,
-        title="Yard Force X50i",
-        data=address(mower),
-        unique_id="a1:b2:c3:d4:e5:f6",
-    )
-    config_entry.add_to_hass(hass)
-    await hass.config_entries.async_setup(config_entry.entry_id)
-    await hass.async_block_till_done()
-    return config_entry
-
-
-def value(hass: HomeAssistant, entity_id: str) -> str:
-    state = hass.states.get(entity_id)
-    assert state, f"{entity_id} does not exist"
-    return state.state
-
-
-async def wait_until(condition: Callable[[], bool]) -> None:
-    async with asyncio.timeout(3):
-        while not condition():  # noqa: ASYNC110
-            await asyncio.sleep(0.005)
 
 
 async def poll(hass: HomeAssistant) -> None:
@@ -84,7 +48,7 @@ async def test_entities(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     assert value(hass, FAULT) == "unknown"
     assert value(hass, CHARGING) == "off"
     entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
-    assert len(entities) == 5
+    assert len(entities) == 7
     devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
     assert [device.sw_version for device in devices] == ["V1.02"]
 
@@ -156,7 +120,7 @@ async def test_silent_mower_becomes_unavailable(
 async def test_unload_closes_the_connection(
     hass: HomeAssistant, mower: SimulatedMower, entry: MockConfigEntry
 ) -> None:
-    connection = entry.runtime_data.client
+    connection = entry.runtime_data.coordinator.client
     assert connection.connected
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()

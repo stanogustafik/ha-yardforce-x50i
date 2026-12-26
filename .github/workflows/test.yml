@@ -10,16 +10,22 @@ permissions:
 
 jobs:
   test:
+    name: test (${{ matrix.python }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
         include:
           # Oldest supported Home Assistant, see hacs.json.
           - python: "3.13"
-            packages: pytest-homeassistant-custom-component==0.13.316
+            packages: >-
+              pytest-homeassistant-custom-component==0.13.316
+              home-assistant-frontend==20260128.6
           - python: "3.14"
-            # habluetooth is pinned to the version this Home Assistant release uses.
-            packages: pytest-homeassistant-custom-component==0.13.375 habluetooth==7.1.2
+            # The other packages have the versions this Home Assistant release uses.
+            packages: >-
+              pytest-homeassistant-custom-component==0.13.375
+              home-assistant-frontend==20260930.5
+              habluetooth==7.1.2
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
