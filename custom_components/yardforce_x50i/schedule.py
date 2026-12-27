@@ -11,12 +11,13 @@ from typing import Any
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
-from .const import DOMAIN
+from .const import DOMAIN, SIGNAL_SCHEDULES_CHANGED
 from .coordinator import MowerCoordinator
 from .mowap import Activity
 
@@ -203,6 +204,7 @@ class MowingSchedule:
 
     async def _async_save(self) -> None:
         await self._store.async_save(self._data.as_dict())
+        async_dispatcher_send(self._hass, SIGNAL_SCHEDULES_CHANGED)
         self._coordinator.async_update_listeners()
 
     async def async_tick(self, now: datetime) -> None:

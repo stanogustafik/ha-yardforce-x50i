@@ -1,4 +1,4 @@
-"""The sidebar panel and the websocket commands it uses."""
+"""The sidebar panel, the dashboard card and the websocket commands they use."""
 
 from __future__ import annotations
 
@@ -7,25 +7,34 @@ from typing import Any
 
 from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
+from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.loader import async_get_integration
 import voluptuous as vol
 
-from .const import DOMAIN
+from .const import DOMAIN, SIGNAL_SCHEDULES_CHANGED
 from .coordinator import MowerConfigEntry
 from .schedule import DAYS_SCHEMA
 
 PANEL_URL = "yardforce-x50i"
-_SCRIPT_URL = f"/{DOMAIN}/panel.js"
-_SCRIPT_PATH = Path(__file__).parent / "frontend" / "panel.js"
+_SCRIPT_URL = f"/{DOMAIN}/schedule.js"
+_SCRIPT_PATH = Path(__file__).parent / "frontend" / "schedule.js"
 
 
-async def async_setup_panel(hass: HomeAssistant) -> None:
-    """Prepare everything the panel needs. Runs once."""
+async def _module_url(hass: HomeAssistant) -> str:
+    version = (await async_get_integration(hass, DOMAIN)).version
+    return f"{_SCRIPT_URL}?v={version}"
+
+
+async def async_setup_frontend(hass: HomeAssistant) -> None:
+    """Prepare everything the panel and the card need. Runs once."""
     await hass.http.async_register_static_paths(
         [StaticPathConfig(_SCRIPT_URL, str(_SCRIPT_PATH), cache_headers=True)]
     )
-    websocket_api.async_register_command(hass, _ws_list)
+    # Loaded on every page, so the card needs no dashboard resource.
+    frontend.add_extra_js_url(hass, await _module_url(hass))
+    websocket_api.async_register_command(hass, _ws_subscribe)
     websocket_api.async_register_command(hass, _ws_save)
     websocket_api.async_register_command(hass, _ws_mower_schedule)
 
@@ -34,14 +43,13 @@ async def async_show_panel(hass: HomeAssistant) -> None:
     """Add the panel to the sidebar unless it is there."""
     if PANEL_URL in hass.data.get(frontend.DATA_PANELS, {}):
         return
-    version = (await async_get_integration(hass, DOMAIN)).version
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL_URL,
         webcomponent_name="yardforce-x50i-panel",
         sidebar_title="Kosenie" if hass.config.language == "sk" else "Mowing",
         sidebar_icon="mdi:robot-mower",
-        module_url=f"{_SCRIPT_URL}?v={version}",
+        module_url=await _module_url(hass),
         require_admin=True,
     )
 
@@ -73,15 +81,39 @@ def _get_entry(
     return None
 
 
-@websocket_api.require_admin
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/schedules"})
 @callback
-def _ws_list(
+def _ws_subscribe(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Return the schedules of all mowers."""
-    entries = hass.config_entries.async_loaded_entries(DOMAIN)
-    connection.send_result(msg["id"], [_describe(entry) for entry in entries])
+    """Send the schedules of all mowers, now and after every change.
+
+    Open to all users, because the card may be on a dashboard of the whole household.
+    """
+
+    @callback
+    def send(*_: Any) -> None:
+        entries = hass.config_entries.async_loaded_entries(DOMAIN)
+        connection.send_event(msg["id"], [_describe(entry) for entry in entries])
+
+    @callback
+    def entry_changed(_: Any, entry: ConfigEntry) -> None:
+        if entry.domain == DOMAIN:
+            send()
+
+    unsubscribes = (
+        async_dispatcher_connect(hass, SIGNAL_SCHEDULES_CHANGED, send),
+        async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, entry_changed),
+    )
+
+    @callback
+    def unsubscribe() -> None:
+        for remove in unsubscribes:
+            remove()
+
+    connection.subscriptions[msg["id"]] = unsubscribe
+    connection.send_result(msg["id"])
+    send()
 
 
 @websocket_api.require_admin

@@ -9,13 +9,15 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN
 from .coordinator import MowerConfigEntry, MowerCoordinator, MowerRuntimeData
-from .panel import async_hide_panel, async_setup_panel, async_show_panel
+from .panel import async_hide_panel, async_setup_frontend, async_show_panel
 from .schedule import MowingSchedule, schedule_store
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = [
     Platform.BINARY_SENSOR,
+    Platform.BUTTON,
     Platform.LAWN_MOWER,
+    Platform.NUMBER,
     Platform.SENSOR,
     Platform.SWITCH,
 ]
@@ -23,7 +25,7 @@ PLATFORMS = [
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up what all mowers share."""
-    await async_setup_panel(hass)
+    await async_setup_frontend(hass)
     return True
 
 

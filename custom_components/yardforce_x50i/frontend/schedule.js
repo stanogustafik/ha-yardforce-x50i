@@ -1,4 +1,4 @@
-// Sidebar panel for the mowing schedule. Plain web component, no build step.
+// Mowing schedule as a sidebar panel and a dashboard card. Plain web components, no build.
 
 const DOMAIN = "yardforce_x50i";
 
@@ -27,6 +27,7 @@ const TEXTS = {
     failed: "Saving failed",
     loadFailed: "The schedule could not be loaded",
     noMower: "No mower is connected.",
+    cardDescription: "Shows and edits when Home Assistant starts the mower.",
     ownTitle: "The mower has its own schedule too",
     ownText:
       "It may start the mower at other times than Home Assistant. To leave the mowing to Home Assistant, turn off all mowing days in the MOWAP app.",
@@ -55,6 +56,7 @@ const TEXTS = {
     failed: "Uloženie zlyhalo",
     loadFailed: "Rozvrh sa nepodarilo načítať",
     noMower: "Nie je pripojená žiadna kosačka.",
+    cardDescription: "Zobrazí a upraví, kedy Home Assistant spustí kosačku.",
     ownTitle: "Aj kosačka má uložený vlastný rozvrh",
     ownText:
       "Môže ju spustiť aj v inom čase než Home Assistant. Ak má kosenie riadiť iba Home Assistant, vypni v aplikácii MOWAP všetky dni kosenia.",
@@ -62,7 +64,8 @@ const TEXTS = {
 };
 
 const STYLE = `
-  :host { display: block; min-height: 100%; background: var(--primary-background-color); color: var(--primary-text-color); }
+  :host { display: block; container-type: inline-size; color: var(--primary-text-color); }
+  :host(yardforce-x50i-panel) { min-height: 100%; background: var(--primary-background-color); }
   header { display: flex; align-items: center; height: var(--header-height, 56px); padding: 0 12px; background: var(--app-header-background-color, var(--primary-color)); color: var(--app-header-text-color, #fff); font-size: 20px; position: sticky; top: 0; z-index: 1; }
   header h1 { font: inherit; margin: 0 0 0 12px; }
   main { max-width: 720px; margin: 0 auto; padding: 16px 16px 96px; }
@@ -90,7 +93,12 @@ const STYLE = `
   .message.error { color: var(--error-color); }
   .warning { border-left: 4px solid var(--warning-color); }
   .warning p { margin: 4px 0 0; line-height: 1.4; }
-  @media (max-width: 480px) { .day { grid-template-columns: 1fr; } .day h3, .free { line-height: 28px; } }
+  .day.fixed { line-height: 28px; }
+  .day.fixed h3 { line-height: inherit; }
+  .content { padding: 0 16px 16px; }
+  .content .card { border: 0; padding: 0; }
+  .content .footer { background: var(--ha-card-background, var(--card-background-color, #fff)); }
+  @container (max-width: 480px) { .day { grid-template-columns: 1fr; } .day h3, .free { line-height: 28px; } }
 `;
 
 function el(tag, properties = {}, ...children) {
@@ -103,7 +111,8 @@ function el(tag, properties = {}, ...children) {
   return node;
 }
 
-class YardForcePanel extends HTMLElement {
+// Shows and edits the schedules. The panel and the card differ only in what is around it.
+class ScheduleView extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
@@ -112,61 +121,64 @@ class YardForcePanel extends HTMLElement {
     this._messages = new Map(); // entry id -> { text, error }
     this._own = new Map(); // entry id -> schedule stored in the mower
     this._error = null;
+    this.shadowRoot.addEventListener("focusout", (event) => {
+      if (event.target.type === "time") this._leave();
+    });
   }
 
   set hass(hass) {
-    const first = !this._hass;
     const language = this._hass?.language;
     this._hass = hass;
-    if (this._menu) this._menu.hass = hass;
-    if (first) this._start();
+    if (!this._subscription) this._subscribe();
     else if (language !== hass.language) this._render();
   }
 
-  set narrow(narrow) {
-    this._narrow = narrow;
-    if (this._menu) this._menu.narrow = narrow;
-  }
-
   connectedCallback() {
-    this._timer = setInterval(() => this._refresh(), 30000);
-    if (this._hass) this._start();
+    this._subscribe();
   }
 
   disconnectedCallback() {
-    clearInterval(this._timer);
+    this._subscription?.then((unsubscribe) => unsubscribe?.());
+    this._subscription = null;
   }
 
   get _t() {
     return TEXTS[this._hass.language] ?? TEXTS.en;
   }
 
-  async _start() {
-    await this._load();
-    for (const mower of this._mowers ?? []) {
-      this._own.set(
-        mower.entry_id,
-        await this._hass
-          .callWS({ type: `${DOMAIN}/mower_schedule`, entry_id: mower.entry_id })
-          .catch(() => null),
-      );
-    }
-    if (this._own.size) this._refresh();
+  get _editable() {
+    return this._hass.user?.is_admin ?? false;
+  }
+
+  _subscribe() {
+    if (!this._hass || !this.isConnected || this._subscription) return;
+    this._render();
+    this._subscription = this._hass.connection
+      .subscribeMessage((mowers) => this._receive(mowers), {
+        type: `${DOMAIN}/schedules`,
+      })
+      .catch((err) => {
+        this._error = err.message;
+        this._render();
+      });
+  }
+
+  _receive(mowers) {
+    this._mowers = mowers;
+    this._error = null;
+    if (!this._typing) this._render();
   }
 
   // Do not redraw under the user's hands.
-  _refresh() {
-    if (this.shadowRoot.activeElement?.type !== "time") this._load();
+  get _typing() {
+    return this.shadowRoot.activeElement?.type === "time";
   }
 
-  async _load() {
-    try {
-      this._mowers = await this._hass.callWS({ type: `${DOMAIN}/schedules` });
-      this._error = null;
-    } catch (err) {
-      this._error = err.message;
-    }
-    this._render();
+  // Show what arrived while typing. The delay lets a click on a button finish first.
+  _leave() {
+    setTimeout(() => {
+      if (this._hass && !this._typing) this._render();
+    }, 500);
   }
 
   async _save(mower, changes) {
@@ -199,27 +211,23 @@ class YardForcePanel extends HTMLElement {
   }
 
   _render() {
-    const t = this._t;
     // Rebuilding drops the focus, so it is put back on the same control.
     const focused = this.shadowRoot.activeElement?.id;
-    this._menu = el("ha-menu-button");
-    this._menu.hass = this._hass;
-    this._menu.narrow = this._narrow;
-    const main = el("main");
-    if (this._error) {
-      main.append(
-        el("p", { className: "message error" }, `${t.loadFailed}: ${this._error}`),
-      );
-    } else if (this._mowers && !this._mowers.length) {
-      main.append(el("p", {}, t.noMower));
-    }
-    for (const mower of this._mowers ?? []) main.append(...this._mower(mower));
     this.shadowRoot.replaceChildren(
       el("style", {}, STYLE),
-      el("header", {}, this._menu, el("h1", {}, t.title)),
-      main,
+      ...this._frame(this._contents()),
     );
     if (focused) this.shadowRoot.getElementById(focused)?.focus();
+  }
+
+  _contents() {
+    const t = this._t;
+    if (this._error) {
+      const text = `${t.loadFailed}: ${this._error}`;
+      return [el("p", { className: "message error" }, text)];
+    }
+    if (this._mowers && !this._mowers.length) return [el("p", {}, t.noMower)];
+    return (this._mowers ?? []).flatMap((mower) => this._mower(mower));
   }
 
   _mower(mower) {
@@ -286,6 +294,7 @@ class YardForcePanel extends HTMLElement {
       id: `${mower.entry_id}-enabled`,
       type: "checkbox",
       checked: mower.enabled,
+      disabled: !this._editable,
       onchange: (event) => this._save(mower, { enabled: event.target.checked }),
     });
     const next = mower.next_start ? this._when(mower.next_start) : t.nothing;
@@ -335,6 +344,15 @@ class YardForcePanel extends HTMLElement {
           }),
       });
     const last = day.at(-1);
+    if (!this._editable) {
+      const times = day.map(({ start, end }) => el("div", {}, `${start} – ${end}`));
+      return el(
+        "div",
+        { className: "day fixed" },
+        el("h3", {}, name),
+        el("div", {}, ...(times.length ? times : [t.free])),
+      );
+    }
     return el(
       "div",
       { className: day.length ? "day" : "day empty" },
@@ -418,6 +436,72 @@ class YardForcePanel extends HTMLElement {
   }
 }
 
+class SchedulePanel extends ScheduleView {
+  set narrow(narrow) {
+    this._narrow = narrow;
+    if (this._menu) this._menu.narrow = narrow;
+  }
+
+  set hass(hass) {
+    super.hass = hass;
+    if (this._menu) this._menu.hass = hass;
+  }
+
+  _receive(mowers) {
+    super._receive(mowers);
+    for (const { entry_id } of mowers) {
+      if (!this._own.has(entry_id)) this._loadOwn(entry_id);
+    }
+  }
+
+  async _loadOwn(entry_id) {
+    this._own.set(entry_id, null);
+    const own = await this._hass
+      .callWS({ type: `${DOMAIN}/mower_schedule`, entry_id })
+      .catch(() => null);
+    this._own.set(entry_id, own);
+    if (own) this._receive(this._mowers);
+  }
+
+  _frame(contents) {
+    this._menu = el("ha-menu-button");
+    this._menu.hass = this._hass;
+    this._menu.narrow = this._narrow;
+    return [
+      el("header", {}, this._menu, el("h1", {}, this._t.title)),
+      el("main", {}, ...contents),
+    ];
+  }
+}
+
+class ScheduleCard extends ScheduleView {
+  setConfig(config) {
+    this._config = config;
+    if (this._hass) this._render();
+  }
+
+  static getStubConfig() {
+    return {};
+  }
+
+  static getConfigForm() {
+    return { schema: [{ name: "title", selector: { text: {} } }] };
+  }
+
+  getCardSize() {
+    return 9;
+  }
+
+  getGridOptions() {
+    return { columns: 12, min_columns: 6 };
+  }
+
+  _frame(contents) {
+    const header = this._config?.title || this._t.title;
+    return [el("ha-card", { header }, el("div", { className: "content" }, ...contents))];
+  }
+}
+
 // Suggest two hours, starting an hour after the previous interval.
 function nextInterval(previous) {
   const hour = previous?.end ? Number(previous.end.slice(0, 2)) + 1 : 9;
@@ -426,4 +510,18 @@ function nextInterval(previous) {
   return { start: format(hour), end: format(hour + 2) };
 }
 
-customElements.define("yardforce-x50i-panel", YardForcePanel);
+customElements.define("yardforce-x50i-panel", SchedulePanel);
+customElements.define("yardforce-x50i-schedule-card", ScheduleCard);
+
+const texts = () => TEXTS[document.documentElement.lang] ?? TEXTS.en;
+window.customCards = window.customCards || [];
+window.customCards.push({
+  type: "yardforce-x50i-schedule-card",
+  preview: true,
+  get name() {
+    return `Yard Force X50i: ${texts().title}`;
+  },
+  get description() {
+    return texts().cardDescription;
+  },
+});

@@ -288,10 +288,6 @@ async def test_panel_commands(
         await client.send_json_auto_id({"type": f"yardforce_x50i/{command}", **data})
         return await client.receive_json()
 
-    listed = (await call("schedules"))["result"]
-    assert [item["entry_id"] for item in listed] == [entry.entry_id]
-    assert listed[0]["enabled"] is False
-
     plan = days(("09:00", "11:00"))
     saved = await call(
         "schedule/save", entry_id=entry.entry_id, days=plan, enabled=True
@@ -316,7 +312,44 @@ async def test_panel_commands(
     assert (await call("mower_schedule", entry_id=entry.entry_id))["result"] is None
 
     client = await hass_ws_client(hass, hass_read_only_access_token)
-    assert (await call("schedules"))["error"]["code"] == "unauthorized"
+    denied = await call("schedule/save", entry_id=entry.entry_id, enabled=False)
+    assert denied["error"]["code"] == "unauthorized"
+
+
+async def test_schedules_are_sent_after_every_change(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    hass_ws_client: Any,
+    hass_read_only_access_token: str,
+) -> None:
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    await client.send_json_auto_id({"type": "yardforce_x50i/schedules"})
+    subscription = await client.receive_json()
+    assert subscription["success"]
+
+    async def received() -> list[dict[str, Any]]:
+        return (await client.receive_json())["event"]
+
+    (mower,) = await received()
+    assert mower["entry_id"] == entry.entry_id
+    assert mower["enabled"] is False
+    await hass.services.async_call(
+        "switch", "turn_on", {"entity_id": SWITCH}, blocking=True
+    )
+    assert (await received())[0]["enabled"] is True
+    plan = days(("09:00", "11:00"))
+    await entry.runtime_data.schedule.async_set_days(DAYS_SCHEMA(plan))
+    assert (await received())[0]["days"] == plan
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    while await received():
+        pass
+    await client.send_json_auto_id(
+        {"type": "unsubscribe_events", "subscription": subscription["id"]}
+    )
+    while (answer := await client.receive_json())["type"] == "event":
+        assert answer["event"] == []
+    assert answer["success"]
 
 
 async def test_panel_is_served_and_removed(
@@ -326,6 +359,9 @@ async def test_panel_is_served_and_removed(
     url = panel.config["_panel_custom"]["module_url"]
     response = await (await hass_client()).get(url)
     assert response.status == 200
-    assert "customElements.define" in await response.text()
+    script = await response.text()
+    assert '"yardforce-x50i-panel"' in script
+    assert '"yardforce-x50i-schedule-card"' in script
+    assert url in hass.data["frontend_extra_module_url"].urls  # for the card
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert "yardforce-x50i" not in hass.data["frontend_panels"]

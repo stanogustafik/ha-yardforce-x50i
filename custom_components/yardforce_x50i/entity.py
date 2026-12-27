@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from homeassistant.const import EntityCategory
+from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity import Entity, EntityDescription
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .coordinator import MowerCoordinator
+from .coordinator import MowerConfigEntry, MowerCoordinator
+from .mowap import Command, MowerClient, MowerData
 
 
 class MowerEntity(CoordinatorEntity[MowerCoordinator]):
@@ -26,3 +35,58 @@ class MowerEntity(CoordinatorEntity[MowerCoordinator]):
             model="X50i",
             sw_version=coordinator.data.firmware or None,
         )
+
+
+@dataclass(frozen=True, kw_only=True)
+class SettingDescription[T](EntityDescription):
+    """A setting stored in the mower."""
+
+    entity_category: EntityCategory | None = EntityCategory.CONFIG
+    value: Callable[[MowerData], T | None]
+    change: Callable[[MowerClient, T], Any]
+    read: Command
+
+
+class SettingEntity[T](MowerEntity):
+    """A setting stored in the mower. Shows what the mower reports."""
+
+    entity_description: SettingDescription[T]
+
+    def __init__(
+        self, coordinator: MowerCoordinator, description: SettingDescription[T]
+    ) -> None:
+        super().__init__(coordinator, description.key)
+        self.entity_description = description
+
+    @property
+    def _value(self) -> T | None:
+        return self.entity_description.value(self.coordinator.data)
+
+    async def _async_change(self, value: T) -> None:
+        description = self.entity_description
+        await self.coordinator.async_change(
+            description.change(self.coordinator.client, value), description.read
+        )
+
+
+@callback
+def async_add_settings(
+    entry: MowerConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+    create: Callable[[MowerCoordinator, Any], Entity],
+    descriptions: tuple[SettingDescription[Any], ...],
+) -> None:
+    """Add each setting once the mower reports it, as mowers may lack some."""
+    coordinator = entry.runtime_data.coordinator
+    missing = list(descriptions)
+
+    @callback
+    def add_known() -> None:
+        known = [d for d in missing if d.value(coordinator.data) is not None]
+        for description in known:
+            missing.remove(description)
+        if known:
+            async_add_entities(create(coordinator, d) for d in known)
+
+    add_known()
+    entry.async_on_unload(coordinator.async_add_listener(add_known))

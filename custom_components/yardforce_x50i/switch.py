@@ -1,17 +1,54 @@
-"""Switch for the mowing schedule."""
+"""Switches for the mowing schedule and for settings of the mower."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
-from homeassistant.components.switch import SwitchEntity
+from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import MowerConfigEntry, MowerRuntimeData
-from .entity import MowerEntity
+from .entity import (
+    MowerEntity,
+    SettingDescription,
+    SettingEntity,
+    async_add_settings,
+)
+from .mowap import Command, MowerClient
 
 PARALLEL_UPDATES = 0
+
+
+@dataclass(frozen=True, kw_only=True)
+class SettingSwitchDescription(SettingDescription[bool], SwitchEntityDescription):
+    """A setting that is on or off."""
+
+
+SETTINGS = (
+    SettingSwitchDescription(
+        key="ultrasonic",
+        translation_key="ultrasonic",
+        value=lambda data: data.ultrasonic,
+        change=MowerClient.set_ultrasonic,
+        read=Command.GET_ULTRASONIC,
+    ),
+    SettingSwitchDescription(
+        key="edge_cut",
+        translation_key="edge_cut",
+        value=lambda data: data.edge_cut,
+        change=MowerClient.set_edge_cut,
+        read=Command.GET_EDGE_CUT,
+    ),
+    SettingSwitchDescription(
+        key="rain_sensor",
+        translation_key="rain_sensor",
+        value=lambda data: data.rain_sensor,
+        change=MowerClient.set_rain_sensor,
+        read=Command.GET_RAIN_SENSOR,
+    ),
+)
 
 
 async def async_setup_entry(
@@ -19,8 +56,9 @@ async def async_setup_entry(
     entry: MowerConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add the schedule switch."""
+    """Add the switches."""
     async_add_entities([ScheduleSwitch(entry.runtime_data)])
+    async_add_settings(entry, async_add_entities, SettingSwitch, SETTINGS)
 
 
 class ScheduleSwitch(MowerEntity, SwitchEntity):
@@ -49,3 +87,20 @@ class ScheduleSwitch(MowerEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the schedule off."""
         await self._schedule.async_set_enabled(False)
+
+
+class SettingSwitch(SettingEntity[bool], SwitchEntity):
+    """A setting that is on or off."""
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return whether the setting is on."""
+        return self._value
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Turn the setting on."""
+        await self._async_change(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Turn the setting off."""
+        await self._async_change(False)
