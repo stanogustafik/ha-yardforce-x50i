@@ -1,5 +1,10 @@
 # Yard Force X50i for Home Assistant
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="custom_components/yardforce_x50i/brand/dark_logo.png">
+  <img alt="Yard Force X50i" src="custom_components/yardforce_x50i/brand/logo.png" height="128">
+</picture>
+
 Custom integration for the Yard Force X50i robotic mower, which uses the MOWAP app. It
 talks to the mower directly over WiFi, without the manufacturer's cloud.
 
@@ -28,7 +33,7 @@ This only reads values and prints all traffic.
 3. Go to **Settings > Devices & services > Add integration**, choose **Yard Force X50i**
    and enter the mower's address.
 
-Requires Home Assistant 2026.2 or newer.
+Requires Home Assistant 2026.2 or newer. The integration icon is shown from 2026.3.
 
 ## Entities
 
@@ -81,6 +86,9 @@ uv run ruff check .
 The tests run the integration in Home Assistant against a simulated mower. They check it
 against the analysis, not against real hardware. The protocol library in
 `custom_components/yardforce_x50i/mowap` does not depend on Home Assistant.
+
+The images in `custom_components/yardforce_x50i/brand` are rendered from the SVG files in
+`assets`. They are original drawings, not official Yard Force artwork.
 
 Parts are adapted from [cloudhawk-mower](https://github.com/nathanmarlor/cloudhawk-mower)
 (MIT), see

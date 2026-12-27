@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e9f6d8"/>
+      <stop offset="1" stop-color="#bfe39a"/>
+    </linearGradient>
+    <linearGradient id="shell" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff7f2a"/>
+      <stop offset="1" stop-color="#ea5410"/>
+    </linearGradient>
+    <clipPath id="tile"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="512" height="512" fill="url(#sky)"/>
+    <path d="M0 392H512V512H0Z" fill="#3f9b3a"/>
+    <path d="M0 448H512V512H0Z" fill="#2f7f2f"/>
+  </g>
+  <!-- Uncut grass in front of the mower -->
+  <g fill="#3f9b3a" clip-path="url(#tile)">
+    <path d="M-6 400C-4 360 -8 336 -20 312C10 334 20 364 20 400Z"/>
+    <path d="M14 400C16 350 24 322 44 296C38 334 42 366 42 400Z"/>
+    <path d="M36 400C38 372 48 352 66 338C60 360 62 380 62 400Z"/>
+  </g>
+  <g transform="translate(46 34) scale(.92)">
+  <!-- WiFi waves -->
+  <g fill="none" stroke="#2f7f2f" stroke-width="24" stroke-linecap="round">
+    <path d="M262 118A60 60 0 0 1 346 118"/>
+    <path d="M226 78A114 114 0 0 1 382 78"/>
+  </g>
+  <!-- Stop button -->
+  <rect x="268" y="150" width="72" height="44" rx="16" fill="#d9201a"/>
+  <!-- Top cover -->
+  <path d="M96 300C128 218 214 172 312 172C398 172 450 214 460 300Z" fill="#23272b"/>
+  <!-- Silver band -->
+  <path d="M74 312C104 250 156 214 214 196C232 214 238 236 232 262Z" fill="#dfe4e8"/>
+  <!-- Chassis -->
+  <path d="M44 372C44 350 56 340 76 340H452C468 340 476 352 476 368V384C476 394 468 400 458 400H64C52 400 44 392 44 380Z" fill="#23272b"/>
+  <!-- Side shell -->
+  <path d="M52 356C60 304 120 268 196 250C280 230 376 216 436 240C466 254 478 300 472 356Z" fill="url(#shell)"/>
+  <!-- Rear wheel -->
+  <circle cx="366" cy="350" r="84" fill="#23272b"/>
+  <circle cx="366" cy="350" r="46" fill="#5b636b"/>
+  <circle cx="366" cy="350" r="18" fill="#23272b"/>
+  <!-- Front wheel -->
+  <circle cx="132" cy="402" r="32" fill="#23272b"/>
+  </g>
+</svg>
