@@ -1,24 +1,41 @@
 # Yard Force X50i for Home Assistant
 
 Custom integration for the Yard Force X50i robotic mower, which uses the MOWAP app. It
-talks to the mower directly over WiFi, without the manufacturer's cloud.
+reaches the mower through the MOWAP cloud or directly over WiFi.
 
 **The integration has not been tested on a real mower yet.** The protocol comes from static
 analysis of MOWAP 1.5.2.
 
-## Before you install
+## Connection
 
-Home Assistant must be able to reach the mower on TCP port 8088. MOWAP uses this port only
-on the mower's own hotspot (direct mode, address `11.11.11.254`). Whether the mower also
-answers on the home network is not known yet. You can check it from a computer with
-Python 3.13, using a copy of this repository:
+| | Through the MOWAP cloud | Directly |
+| --- | --- | --- |
+| Works when | the mower is on the home WiFi and works in the app over mobile data | Home Assistant reaches the mower on TCP port 8088 |
+| Needs | a MOWAP account with an email or phone number and a password | the mower's address |
+
+MOWAP uses the direct connection only on the mower's own hotspot, at `11.11.11.254`. The
+first test on a home network found port 8088 closed, so start with the cloud.
+
+About the cloud:
+
+- **Use a password you have nowhere else.** The manufacturer's cloud offers no encryption.
+  The app sends the name and an MD5 hash of the password in the clear, and so does this
+  integration. Home Assistant stores the hash, not the password.
+- Signing in may log the MOWAP app out on your phone. The integration signs in only when
+  you add the mower or change the account.
+- To keep the app and Home Assistant apart, create a second MOWAP account, share the mower
+  with it (**Share device** in the app, then scan the code with the second account) and use
+  that account in Home Assistant.
+- Accounts that sign in with Google, Facebook or Twitter are not supported. Use a second
+  account for them too.
+
+To check a direct connection from a computer with Python 3.13, use a copy of this
+repository. This only reads values and prints all traffic:
 
 ```sh
 python tools/probe.py 192.168.1.50  # mower's address on the home network
 python tools/probe.py               # connected to the mower's hotspot
 ```
-
-This only reads values and prints all traffic.
 
 ## Installation
 
@@ -26,7 +43,7 @@ This only reads values and prints all traffic.
    `https://github.com/stanogustafik/ha-yardforce-x50i` as an **Integration**.
 2. Download **Yard Force X50i** and restart Home Assistant.
 3. Go to **Settings > Devices & services > Add integration**, choose **Yard Force X50i**
-   and enter the mower's address.
+   and pick the connection.
 
 Requires Home Assistant 2026.2 or newer.
 
@@ -69,7 +86,8 @@ The integration never sends a factory reset or a firmware update.
 
 ## Troubleshooting
 
-Enable debug logging on the integration page to record all traffic with the mower.
+Enable debug logging on the integration page to record all traffic with the mower. The log
+contains the mower's MAC address, but neither the password nor its hash.
 
 ## Development
 

@@ -3,6 +3,29 @@
     "step": {
       "user": {
         "title": "Yard Force X50i",
+        "description": "How should Home Assistant reach the mower?",
+        "menu_options": {
+          "cloud": "Through the MOWAP cloud",
+          "local": "Directly, by its address"
+        }
+      },
+      "cloud": {
+        "title": "MOWAP account",
+        "description": "Sign in with the email or phone number and password of a MOWAP account. Signing in may log the MOWAP app out on your phone. To keep both, share the mower in the app with a second account and use that one here.\n\nThe manufacturer's cloud does not encrypt the connection, so use a password you have nowhere else. Home Assistant stores only its hash.",
+        "data": {
+          "username": "Email or phone number",
+          "password": "Password"
+        }
+      },
+      "mower": {
+        "title": "Choose the mower",
+        "description": "The mower must be switched on and connected to WiFi.",
+        "data": {
+          "mac": "Mower"
+        }
+      },
+      "local": {
+        "title": "Yard Force X50i",
         "description": "Enter the mower's address. Keep the default if Home Assistant is connected to the mower's hotspot, otherwise use the mower's IP address in your network.",
         "data": {
           "host": "Address",
@@ -22,16 +45,33 @@
         "data_description": {
           "host": "IP address or host name of the mower."
         }
+      },
+      "account": {
+        "title": "MOWAP account",
+        "description": "Sign in again. Signing in may log the MOWAP app out on your phone.",
+        "data": {
+          "username": "Email or phone number",
+          "password": "Password"
+        }
       }
     },
     "error": {
       "cannot_connect": "Cannot connect to the mower. Check the address and that the mower is on and in WiFi range.",
-      "no_reply": "The connection works, but the mower did not reply. Check that this is the mower's address and close the MOWAP app."
+      "no_reply": "The connection works, but the mower did not reply. Check that this is the mower's address and close the MOWAP app.",
+      "invalid_auth": "Wrong name or password.",
+      "account_locked": "The cloud locked the account after too many wrong passwords. Try again in 3 hours.",
+      "cloud_unreachable": "The MOWAP cloud cannot be reached or gave an unexpected answer. Details are in the Home Assistant log.",
+      "cloud_refused": "Signing in worked, but the cloud refused the connection to the mower.",
+      "cloud_no_reply": "The cloud is connected, but the mower did not reply. Check that it works in the MOWAP app.",
+      "mower_offline": "The cloud reports that the mower is offline. Switch it on and check its WiFi.",
+      "no_mowers": "This account has no mower. Add or share it in the MOWAP app first.",
+      "mower_not_in_account": "This account does not have this mower."
     },
     "abort": {
       "already_configured": "This mower is already set up.",
       "another_mower": "A different mower answers at this address.",
-      "reconfigure_successful": "The address was changed."
+      "reconfigure_successful": "The address was changed.",
+      "account_updated": "The account was updated."
     }
   },
   "entity": {

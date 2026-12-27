@@ -4,7 +4,7 @@ from datetime import timedelta
 import json
 from pathlib import Path
 
-from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState, ConfigFlowResult
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -136,15 +136,23 @@ async def test_setup_is_retried(hass: HomeAssistant, mower: SimulatedMower) -> N
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
 
 
+async def start_local_flow(hass: HomeAssistant) -> ConfigFlowResult:
+    menu = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    assert menu["type"] is FlowResultType.MENU
+    return await hass.config_entries.flow.async_configure(
+        menu["flow_id"], {"next_step_id": "local"}
+    )
+
+
 @pytest.mark.parametrize("reports_mac", [True, False])
 async def test_add_mower(
     hass: HomeAssistant, mower: SimulatedMower, reports_mac: bool
 ) -> None:
     if not reports_mac:
         mower.mac = bytes(6)
-    flow = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": SOURCE_USER}
-    )
+    flow = await start_local_flow(hass)
     assert flow["type"] is FlowResultType.FORM
     result = await hass.config_entries.flow.async_configure(
         flow["flow_id"], address(mower)
@@ -156,16 +164,18 @@ async def test_add_mower(
     assert value(hass, BATTERY) == "77"
     assert 0x05 not in mower.commands
 
-    again = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": SOURCE_USER}, data=address(mower)
+    flow = await start_local_flow(hass)
+    again = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], address(mower)
     )
     assert again["reason"] == "already_configured"
 
 
 async def test_add_mower_errors(hass: HomeAssistant, mower: SimulatedMower) -> None:
     mower.silent_commands = set(range(256))
-    flow = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": SOURCE_USER}, data=address(mower)
+    flow = await start_local_flow(hass)
+    flow = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], address(mower)
     )
     assert flow["errors"] == {"base": "no_reply"}
     mower_address = address(mower)

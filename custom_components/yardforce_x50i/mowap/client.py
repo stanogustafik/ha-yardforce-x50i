@@ -1,4 +1,4 @@
-"""Async TCP client for the mower's direct mode."""
+"""Async TCP client, connected to the mower itself (direct mode)."""
 
 from __future__ import annotations
 
@@ -81,6 +81,11 @@ class MowerClient:
         self.data = MowerData()
         self.mac: bytes | None = None
         """MAC from the mower's replies, None while it reports only zeros."""
+        self.online: bool | None = None
+        """Whether the cloud sees the mower. None if unknown or connected directly."""
+        self._target = DIRECT_MAC
+        self._heartbeat = HEARTBEAT
+        self._decoder = FrameDecoder()
         self._connect_timeout = connect_timeout
         self._reply_timeout = reply_timeout
         self._default_heartbeat_interval = heartbeat_interval
@@ -127,7 +132,7 @@ class MowerClient:
             await self._stop_task()
             try:
                 async with asyncio.timeout(self._connect_timeout):
-                    reader, writer = await asyncio.open_connection(self.host, self.port)
+                    reader, writer = await self._open()
             except OSError as err:  # includes TimeoutError
                 raise MowerConnectionError(
                     f"Cannot connect to {self.host}:{self.port}: {err!r}"
@@ -138,6 +143,11 @@ class MowerClient:
             self._writer = writer
             self._task = asyncio.create_task(self._run(reader, writer))
 
+    async def _open(self) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+        """Open a connection that is ready for commands."""
+        self._decoder = FrameDecoder()
+        return await asyncio.open_connection(self.host, self.port)
+
     async def close(self) -> None:
         """Close the connection."""
         async with self._connect_lock:
@@ -147,7 +157,7 @@ class MowerClient:
         """Send a command and wait for the reply with the same opcode."""
         if command in NOTIFICATIONS:
             raise ValueError(f"{command.name} is only sent by the mower")
-        raw = encode_command(command, data, DIRECT_MAC)
+        raw = encode_command(command, data, self._target)
         async with self._request_lock:
             if (writer := self._writer) is None:
                 raise MowerConnectionError("Not connected")
@@ -299,14 +309,13 @@ class MowerClient:
             self._notify()
 
     async def _receive(self, reader: asyncio.StreamReader) -> None:
-        decoder = FrameDecoder()
         while True:
             async with asyncio.timeout(self._silence_timeout):
                 data = await reader.read(1024)
             if not data:
                 return
             changed = False
-            for frame in decoder.feed(data):
+            for frame in self._decoder.feed(data):
                 _LOGGER.debug("Received %s", frame)
                 changed |= self._handle(frame)
             if changed:
@@ -340,7 +349,7 @@ class MowerClient:
     async def _send_heartbeats(self, writer: asyncio.StreamWriter) -> None:
         with contextlib.suppress(OSError):  # the receiver reports the disconnect
             while True:
-                await _send(writer, HEARTBEAT)
+                await _send(writer, self._heartbeat)
                 await self._wait_for_next_heartbeat()
 
     async def _wait_for_next_heartbeat(self) -> None:

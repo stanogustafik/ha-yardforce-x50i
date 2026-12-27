@@ -8,6 +8,9 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterable
+import json
+
+from aiohttp import web
 
 
 def frame(group: int, command: int, payload: bytes = b"") -> bytes:
@@ -18,6 +21,7 @@ def frame(group: int, command: int, payload: bytes = b"") -> bytes:
 class SimulatedMower:
     def __init__(self) -> None:
         self.mac = bytes.fromhex("A1B2C3D4E5F6")
+        self.addressed_as = bytes(6)  # direct mode uses an all-zero MAC
         self.state = 14  # standby
         self.values: dict[int, bytes] = {
             0x4E: b"\x00",
@@ -89,7 +93,7 @@ class SimulatedMower:
                 assert raw[:2] == b"\x55\xaa"
                 assert raw[-1] == sum(raw[:-1]) % 256
                 self.received.append(raw)
-                self._answer(raw[3], raw[4], raw[5:-1])
+                self._answer(raw[3], raw[4], raw[5:-1], writer)
                 if self.split_replies:
                     await asyncio.sleep(0)
         except (asyncio.IncompleteReadError, ConnectionError):
@@ -98,7 +102,13 @@ class SimulatedMower:
             self._writers.discard(writer)
             writer.close()
 
-    def _answer(self, group: int, command: int, payload: bytes) -> None:
+    def _answer(
+        self,
+        group: int,
+        command: int,
+        payload: bytes,
+        writer: asyncio.StreamWriter,
+    ) -> None:
         if (group, command) == (3, 3):
             assert payload == b""
             self.heartbeats += 1
@@ -106,7 +116,7 @@ class SimulatedMower:
                 self._write(frame(0x30, 3, bytes([self.heartbeat_reply])))
             return
         assert group == 0
-        assert payload[:6] == bytes(6), "direct mode uses an all-zero MAC"
+        assert payload[:6] == self.addressed_as
         data = payload[6:]
         if command in self.silent_commands:
             return
@@ -126,6 +136,104 @@ class SimulatedMower:
         elif command - 1 in self.values:  # setters, one above their getter
             self.values[command - 1] = data
         return b""
+
+
+class SimulatedCloud(SimulatedMower):
+    """The MOWAP cloud with one mower behind it.
+
+    One port plays the entry server and the work server.
+    """
+
+    ALIAS = "alias-1"
+    PASSWORD = "Heslo123"
+    # MD5 of the password in upper case, computed independently of the library.
+    PASSWORD_HASH = "29D847FFCE86B63C39A756A25B198751"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.addressed_as = self.mac
+        self.online: bool | None = True
+        self.accepts = True
+        self.logins: list[int] = []
+        self.http: list[tuple[str, dict[str, str], str | None]] = []
+        self.login_answer: dict = {
+            "success": True,
+            "token": "token-1",
+            "alias": self.ALIAS,
+            "nickName": "",
+            "imageName": "",
+        }
+        self.devices = [(self.mac.hex().upper(), "Kosa")]
+        self.api_url = ""
+
+    async def __aenter__(self) -> SimulatedCloud:
+        await super().__aenter__()
+        app = web.Application()
+        app.router.add_post("/api/user/simpleLogin", self._http_login)
+        app.router.add_get("/api/device/deviceList", self._http_devices)
+        self._runner = web.AppRunner(app)
+        await self._runner.setup()
+        site = web.TCPSite(self._runner, self.host, 0)
+        await site.start()
+        port = self._runner.addresses[0][1]
+        self.api_url = f"http://{self.host}:{port}/api"
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        await super().__aexit__()
+        await self._runner.cleanup()
+
+    def set_online(self, online: bool) -> None:
+        self.online = online
+        self._write(frame(0x20, 2, self.mac + bytes([online])))
+
+    async def _http_login(self, request: web.Request) -> web.Response:
+        form = dict(await request.post())
+        self.http.append(("login", form, request.headers.get("sign")))
+        answer = self.login_answer
+        if answer["success"] and form["password"] != self.PASSWORD_HASH:
+            answer = {"success": False, "code": 104}
+        return web.Response(text=json.dumps(answer))
+
+    async def _http_devices(self, request: web.Request) -> web.Response:
+        query = dict(request.query)
+        self.http.append(("devices", query, request.headers.get("sign")))
+        size = int(query["pageSize"])
+        first = (int(query["pageNumber"]) - 1) * size
+        datas = [
+            {"wDevice": {"mac": mac, "deviceName": name, "online": True}}
+            for mac, name in self.devices[first : first + size]
+        ]
+        return web.Response(text=json.dumps({"success": True, "datas": datas}))
+
+    def _answer(
+        self,
+        group: int,
+        command: int,
+        payload: bytes,
+        writer: asyncio.StreamWriter,
+    ) -> None:
+        if group == 1:
+            self.logins.append(command)
+            alias, password = self.ALIAS.encode(), self.PASSWORD_HASH.encode()
+            valid = payload == (
+                bytes([len(alias)]) + alias + bytes([len(password)]) + password
+            )
+            if command == 2:
+                address = bytes([127, 0, 0, 1]) + self.port.to_bytes(2, "big")
+                writer.write(frame(0x10, 2, address))
+            else:
+                writer.write(frame(0x10, 3, bytes([valid and self.accepts])))
+        elif (group, command) == (2, 3):
+            assert payload == self.mac
+            if self.online is not None:
+                writer.write(frame(0x20, 1, self.mac + bytes([self.online])))
+        elif (group, command) == (3, 2):
+            assert payload == b""
+            self.heartbeats += 1
+            writer.write(frame(0x30, 2, b"\x05"))
+        elif self.online is not False:
+            super()._answer(group, command, payload, writer)
 
 
 def _split(raw: bytes) -> Iterable[bytes]:

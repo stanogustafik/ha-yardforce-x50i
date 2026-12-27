@@ -2,6 +2,7 @@
 
 Derived from static analysis of the MOWAP 1.5.2 Android app. It has not been tested
 against a real mower. This package has no Home Assistant dependency.
+The cloud connection is in the `cloud` module, which also needs aiohttp.
 """
 
 from .client import MowerClient
@@ -15,9 +16,12 @@ from .const import (
     WorkMode,
 )
 from .exceptions import (
+    AccountLockedError,
     ForbiddenCommandError,
+    MowerAuthError,
     MowerConnectionError,
     MowerError,
+    MowerOfflineError,
     MowerTimeoutError,
 )
 from .frame import Frame, FrameDecoder, encode_command, encode_frame
@@ -29,12 +33,13 @@ from .model import (
     TimeInterval,
 )
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "DIRECT_HOST",
     "DIRECT_PORT",
     "EMPTY_INTERVAL",
+    "AccountLockedError",
     "Activity",
     "Capabilities",
     "Command",
@@ -43,10 +48,12 @@ __all__ = [
     "ForbiddenCommandError",
     "Frame",
     "FrameDecoder",
+    "MowerAuthError",
     "MowerClient",
     "MowerConnectionError",
     "MowerData",
     "MowerError",
+    "MowerOfflineError",
     "MowerTimeoutError",
     "StateCode",
     "TimeInterval",

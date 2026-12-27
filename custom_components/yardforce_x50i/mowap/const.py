@@ -20,8 +20,10 @@ class Group(IntEnum):
     """First opcode byte."""
 
     MOWER = 0x00
+    LOGIN = 0x01
     DEVICE = 0x02
     LINK = 0x03
+    LOGIN_REPLY = 0x10
     DEVICE_REPLY = 0x20
     LINK_REPLY = 0x30
 
@@ -30,6 +32,12 @@ GROUPS_WITH_MAC = frozenset({Group.MOWER, Group.DEVICE, Group.DEVICE_REPLY})
 
 HEARTBEAT_CLOUD = 0x02
 HEARTBEAT_DIRECT = 0x03
+
+LOGIN_FIND_SERVER = 0x02
+LOGIN_JOIN = 0x03
+DEVICE_ONLINE = 0x01
+DEVICE_ONLINE_CHANGED = 0x02
+DEVICE_SUBSCRIBE = 0x03
 
 FORBIDDEN_OPCODES = frozenset(
     {
