@@ -32,9 +32,9 @@ SETTINGS = (
         translation_key="edge_width",
         device_class=NumberDeviceClass.DISTANCE,
         native_unit_of_measurement=UnitOfLength.CENTIMETERS,
-        # The app offers 10 to 40 or 20 to 50 cm, depending on the model.
+        # What the app offers for the X50i. Other models have 20 to 50 cm.
         native_min_value=10,
-        native_max_value=50,
+        native_max_value=40,
         native_step=10,
         value=lambda data: data.cut_width_cm,
         change=MowerClient.set_cut_width,

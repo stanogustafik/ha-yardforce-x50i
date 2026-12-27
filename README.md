@@ -65,7 +65,7 @@ Requires Home Assistant 2026.2 or newer. The integration icon is shown from 2026
 | Next scheduled mowing | When the schedule starts the mower next |
 | Ultrasonic sensor, Ultrasonic sensor distance | Settings stored in the mower |
 | Edge cutting | Setting stored in the mower (*Trimming* in the app) |
-| Edge width | Setting stored in the mower (*Width* under *Boundary set* in the app). The app offers 10–40 or 20–50 cm, depending on the model. |
+| Edge width | Setting stored in the mower (*Width* under *Boundary set* in the app). |
 | Rain sensor, Delay after rain | Settings stored in the mower |
 | Synchronize clock | Sets the mower's date and time to those of Home Assistant |
 | Last fault | The last fault the mower announced. It stays after the fault is gone. |
