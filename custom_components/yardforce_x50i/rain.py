@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
+from enum import StrEnum
 from typing import Any
 
 from homeassistant.components.sensor import ATTR_STATE_CLASS, SensorStateClass
-from homeassistant.const import STATE_ON
+from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import (
     CALLBACK_TYPE,
     Event,
@@ -30,6 +31,14 @@ WET_WEATHER = {
     "snowy",
     "snowy-rainy",
 }
+
+
+class RainState(StrEnum):
+    """What the schedule makes of the chosen entities."""
+
+    DRY = "dry"
+    RAINING = "raining"
+    DRYING = "drying"
 
 
 class RainWatch:
@@ -62,6 +71,35 @@ class RainWatch:
         return dry_at if dry_at > dt_util.now() else None
 
     @property
+    def configured(self) -> bool:
+        """Whether any entity was chosen."""
+        return bool(self._entities)
+
+    @property
+    def state(self) -> RainState | None:
+        """What is known. None if no entity reports anything."""
+        if self.raining:
+            return RainState.RAINING
+        if self.dry_at:
+            return RainState.DRYING
+        if any(source["available"] for source in self.sources()):
+            return RainState.DRY
+        return None
+
+    def sources(self) -> list[dict[str, Any]]:
+        """Return what the chosen entities report."""
+        return [
+            {
+                "entity_id": entity,
+                "state": state.state if state else None,
+                "available": state is not None
+                and state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN),
+            }
+            for entity in self._entities
+            for state in (self._hass.states.get(entity),)
+        ]
+
+    @property
     def wet(self) -> bool:
         """Whether the schedule has to wait."""
         return self.raining or self.dry_at is not None
@@ -73,9 +111,8 @@ class RainWatch:
         @callback
         def changed(event: Event[EventStateChangedData]) -> None:
             old, new = event.data["old_state"], event.data["new_state"]
-            if not (_is_wet(old) or _is_wet(new) or _has_risen(old, new)):
-                return
-            self.last_rain = dt_util.now()
+            if _is_wet(old) or _is_wet(new) or _has_risen(old, new):
+                self.last_rain = dt_util.now()
             on_change()
 
         if self.raining:

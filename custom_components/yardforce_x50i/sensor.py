@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import IntEnum
+from typing import Any
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -15,12 +16,15 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import PERCENTAGE, EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
+from .const import SIGNAL_SCHEDULES_CHANGED
 from .coordinator import MowerConfigEntry, MowerCoordinator, MowerRuntimeData
 from .entity import MowerEntity
 from .mowap import ErrorCode, MowerData, StateCode
+from .rain import RainState
 
 PARALLEL_UPDATES = 0
 
@@ -79,6 +83,8 @@ async def async_setup_entry(
         for description in SENSORS
     )
     async_add_entities([NextStartSensor(entry.runtime_data)])
+    if entry.runtime_data.schedule.rain.configured:
+        async_add_entities([RainSensor(entry.runtime_data)])
 
 
 class MowerSensor(MowerEntity, SensorEntity):
@@ -117,3 +123,39 @@ class NextStartSensor(MowerEntity, SensorEntity):
     def native_value(self) -> datetime | None:
         """Return the next start, or None if nothing is planned."""
         return self._schedule.next_start
+
+
+class RainSensor(MowerEntity, SensorEntity):
+    """Whether the schedule takes the grass for dry."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(RainState)
+    _attr_translation_key = "rain"
+
+    def __init__(self, runtime: MowerRuntimeData) -> None:
+        super().__init__(runtime.coordinator, "rain")
+        self._rain = runtime.schedule.rain
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the chosen entities, not only the mower."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass, SIGNAL_SCHEDULES_CHANGED, self.async_write_ha_state
+            )
+        )
+
+    @property
+    def available(self) -> bool:
+        """Independent of the mower."""
+        return True
+
+    @property
+    def native_value(self) -> RainState | None:
+        """Return the state, or None if no entity reports anything."""
+        return self._rain.state
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return when the grass will be dry."""
+        return {"dry_at": self._rain.dry_at}

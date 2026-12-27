@@ -146,11 +146,27 @@
       },
       "next_start": {
         "name": "Next scheduled mowing"
+      },
+      "rain": {
+        "name": "Rain",
+        "state": {
+          "dry": "Dry",
+          "raining": "Raining",
+          "drying": "Grass is drying"
+        },
+        "state_attributes": {
+          "dry_at": {
+            "name": "Dry at"
+          }
+        }
       }
     },
     "switch": {
       "schedule": {
         "name": "Mowing schedule"
+      },
+      "skip_next": {
+        "name": "Skip next mowing"
       },
       "ultrasonic": {
         "name": "Ultrasonic sensor"
@@ -194,6 +210,9 @@
     },
     "not_connected": {
       "message": "The mower is not connected."
+    },
+    "nothing_to_skip": {
+      "message": "No mowing is planned, so there is nothing to skip."
     }
   }
 }
