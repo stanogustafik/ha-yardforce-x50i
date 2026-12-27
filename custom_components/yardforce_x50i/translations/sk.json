@@ -75,11 +75,6 @@
     }
   },
   "entity": {
-    "calendar": {
-      "schedule": {
-        "name": "Rozvrh kosenia"
-      }
-    },
     "sensor": {
       "state": {
         "name": "Stav",
@@ -139,6 +134,28 @@
     "switch": {
       "schedule": {
         "name": "Rozvrh kosenia"
+      },
+      "ultrasonic": {
+        "name": "Ultrazvukový senzor"
+      },
+      "edge_cut": {
+        "name": "Kosenie po krajoch"
+      },
+      "rain_sensor": {
+        "name": "Dažďový senzor"
+      }
+    },
+    "number": {
+      "ultrasonic_distance": {
+        "name": "Vzdialenosť ultrazvukového senzora"
+      },
+      "rain_delay": {
+        "name": "Oneskorenie po daždi"
+      }
+    },
+    "button": {
+      "set_clock": {
+        "name": "Synchronizovať čas"
       }
     }
   },

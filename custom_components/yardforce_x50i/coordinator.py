@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Mapping
+import asyncio
+from collections.abc import Awaitable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 import logging
 from typing import TYPE_CHECKING, Any
@@ -19,6 +21,7 @@ from .const import (
     CONF_MAC,
     CONF_PASSWORD_HASH,
     DOMAIN,
+    SETTINGS_INTERVAL,
     UPDATE_INTERVAL,
 )
 from .mowap import (
@@ -36,6 +39,17 @@ if TYPE_CHECKING:
     from .schedule import MowingSchedule
 
 _LOGGER = logging.getLogger(__name__)
+
+# The settings that have an entity.
+_SETTINGS = (
+    Command.GET_ULTRASONIC,
+    Command.GET_ULTRASONIC_DISTANCE,
+    Command.GET_EDGE_CUT,
+    Command.GET_RAIN_SENSOR,
+    Command.GET_RAIN_DELAY,
+)
+# After so many missing replies in a row the mower is taken not to have a setting.
+_MAX_MISSES = 3
 
 type MowerConfigEntry = ConfigEntry[MowerRuntimeData]
 
@@ -78,6 +92,9 @@ class MowerCoordinator(DataUpdateCoordinator[MowerData]):
             ),
         )
         self.client = create_client(entry.data)
+        self._settings_misses = dict.fromkeys(_SETTINGS, 0)
+        self._settings_due = 0.0
+        self._settings_task: asyncio.Task[None] | None = None
         entry.async_on_unload(self.client.add_listener(self._handle_push))
         entry.async_on_unload(self.client.close)
         entry.async_on_unload(
@@ -89,7 +106,7 @@ class MowerCoordinator(DataUpdateCoordinator[MowerData]):
             await self.client.connect()
             if self.client.data.firmware is None:
                 await self._read_firmware()
-            return await self.client.update()
+            data = await self.client.update()
         except MowerAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except MowerOfflineError as err:
@@ -98,6 +115,36 @@ class MowerCoordinator(DataUpdateCoordinator[MowerData]):
             # A mower that stopped answering gets a fresh connection next time.
             await self.client.close()
             raise UpdateFailed(str(err)) from err
+        self._read_settings_if_due()
+        return data
+
+    @callback
+    def _read_settings_if_due(self) -> None:
+        """Read the settings in the background, because missing ones take long."""
+        if self.hass.loop.time() < self._settings_due:
+            return
+        if self._settings_task and not self._settings_task.done():
+            return
+        self._settings_task = self.config_entry.async_create_background_task(
+            self.hass, self._read_settings(), f"{DOMAIN} settings"
+        )
+
+    async def _read_settings(self) -> None:
+        complete = True
+        for command, misses in self._settings_misses.items():
+            if misses >= _MAX_MISSES:
+                continue
+            try:
+                await self.client.request(command)
+                self._settings_misses[command] = 0
+            except MowerTimeoutError:
+                self._settings_misses[command] += 1
+                complete = False
+            except MowerError:
+                return
+        if complete:
+            self._settings_due = self.hass.loop.time() + SETTINGS_INTERVAL.seconds
+        self.async_update_listeners()
 
     async def _read_firmware(self) -> None:
         try:
@@ -143,14 +190,29 @@ class MowerCoordinator(DataUpdateCoordinator[MowerData]):
 
     async def async_execute(self, command: Awaitable[None]) -> None:
         """Run a client command and read the resulting state."""
-        try:
+        with _translated_errors():
             await command
-        except MowerTimeoutError as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="no_reply"
-            ) from err
-        except MowerError as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="not_connected"
-            ) from err
         await self.async_request_refresh()
+
+    async def async_change(self, command: Awaitable[None], *reads: Command) -> None:
+        """Change a setting and read back what the mower made of it."""
+        with _translated_errors():
+            await command
+            for read in reads:
+                await self.client.request(read)
+        self.async_update_listeners()
+
+
+@contextmanager
+def _translated_errors() -> Iterator[None]:
+    """Turn errors of the client into errors for the user."""
+    try:
+        yield
+    except MowerTimeoutError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="no_reply"
+        ) from err
+    except MowerError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="not_connected"
+        ) from err

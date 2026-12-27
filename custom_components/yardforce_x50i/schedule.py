@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 from enum import StrEnum
@@ -12,12 +11,13 @@ from typing import Any
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
-from .const import DOMAIN
+from .const import DOMAIN, SIGNAL_SCHEDULES_CHANGED
 from .coordinator import MowerCoordinator
 from .mowap import Activity
 
@@ -167,24 +167,16 @@ class MowingSchedule:
     @property
     def next_start(self) -> datetime | None:
         """The next time the mower will be started."""
-        now = dt_util.now()
-        planned = self.planned(now, now + timedelta(days=8))
-        return next((start for start, _ in planned if start > now), None)
-
-    def planned(
-        self, begin: datetime, end: datetime
-    ) -> Iterator[tuple[datetime, datetime]]:
-        """Yield the intervals that overlap a time range. None while turned off."""
         if not self._data.enabled:
-            return
-        begin, end = dt_util.as_local(begin), dt_util.as_local(end)
-        date = begin.date()
-        while date <= end.date():
+            return None
+        now = dt_util.now()
+        for offset in range(8):
+            date = now.date() + timedelta(days=offset)
             for interval in self._data.days[date.weekday()]:
-                start, stop = _local(date, interval.start), _local(date, interval.end)
-                if start < end and stop > begin:
-                    yield start, stop
-            date += timedelta(days=1)
+                start = _local(date, interval.start)
+                if start > now:
+                    return start
+        return None
 
     def as_dict(self) -> dict[str, Any]:
         """Return the schedule and its status for the panel."""
@@ -212,6 +204,7 @@ class MowingSchedule:
 
     async def _async_save(self) -> None:
         await self._store.async_save(self._data.as_dict())
+        async_dispatcher_send(self._hass, SIGNAL_SCHEDULES_CHANGED)
         self._coordinator.async_update_listeners()
 
     async def async_tick(self, now: datetime) -> None:

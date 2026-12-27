@@ -75,11 +75,6 @@
     }
   },
   "entity": {
-    "calendar": {
-      "schedule": {
-        "name": "Mowing schedule"
-      }
-    },
     "sensor": {
       "state": {
         "name": "State",
@@ -139,6 +134,28 @@
     "switch": {
       "schedule": {
         "name": "Mowing schedule"
+      },
+      "ultrasonic": {
+        "name": "Ultrasonic sensor"
+      },
+      "edge_cut": {
+        "name": "Edge cutting"
+      },
+      "rain_sensor": {
+        "name": "Rain sensor"
+      }
+    },
+    "number": {
+      "ultrasonic_distance": {
+        "name": "Ultrasonic sensor distance"
+      },
+      "rain_delay": {
+        "name": "Delay after rain"
+      }
+    },
+    "button": {
+      "set_clock": {
+        "name": "Synchronize clock"
       }
     }
   },

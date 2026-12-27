@@ -5,6 +5,9 @@ from datetime import timedelta
 DOMAIN = "yardforce_x50i"
 UPDATE_INTERVAL = timedelta(seconds=30)
 CLOUD_UPDATE_INTERVAL = timedelta(minutes=1)
+SETTINGS_INTERVAL = timedelta(minutes=10)
+
+SIGNAL_SCHEDULES_CHANGED = f"{DOMAIN}_schedules_changed"
 
 CONF_ALIAS = "alias"
 CONF_MAC = "mac"
