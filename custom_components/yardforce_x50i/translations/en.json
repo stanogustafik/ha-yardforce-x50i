@@ -177,6 +177,15 @@
       "set_clock": {
         "name": "Synchronize clock"
       }
+    },
+    "select": {
+      "boundary_signal": {
+        "name": "Boundary signal",
+        "state": {
+          "s1": "S1",
+          "s2": "S2"
+        }
+      }
     }
   },
   "exceptions": {

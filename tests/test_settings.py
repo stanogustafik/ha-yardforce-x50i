@@ -82,6 +82,16 @@ async def test_numbers(
         await call(hass, "set_value", DISTANCE, value=61)
 
 
+async def test_boundary_signal(
+    hass: HomeAssistant, mower: SimulatedMower, coordinator: MowerCoordinator
+) -> None:
+    entity_id = f"select.{PREFIX}_boundary_signal"
+    assert value(hass, entity_id) == "s1"
+    await call(hass, "select_option", entity_id, option="s2")
+    assert value(hass, entity_id) == "s2"
+    assert mower.values[0x0B] == b"\x02"
+
+
 async def test_shows_what_the_mower_kept(
     hass: HomeAssistant, mower: SimulatedMower, coordinator: MowerCoordinator
 ) -> None:

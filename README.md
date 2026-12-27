@@ -66,6 +66,7 @@ Requires Home Assistant 2026.2 or newer. The integration icon is shown from 2026
 | Ultrasonic sensor, Ultrasonic sensor distance | Settings stored in the mower |
 | Edge cutting | Setting stored in the mower (*Trimming* in the app) |
 | Edge width | Setting stored in the mower (*Width* under *Boundary set* in the app). |
+| Boundary signal | *Signal* in the app, S1 or S2. It has to match the charging station, otherwise the mower may not recognize the boundary wire. |
 | Rain sensor, Delay after rain | Settings stored in the mower |
 | Synchronize clock | Sets the mower's date and time to those of Home Assistant |
 | Last fault | The last fault the mower announced. It stays after the fault is gone. |
