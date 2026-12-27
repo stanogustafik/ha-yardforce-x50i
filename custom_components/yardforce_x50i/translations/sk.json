@@ -163,6 +163,9 @@
       }
     },
     "number": {
+      "edge_width": {
+        "name": "Šírka okraja"
+      },
       "ultrasonic_distance": {
         "name": "Vzdialenosť ultrazvukového senzora"
       },

@@ -163,6 +163,9 @@
       }
     },
     "number": {
+      "edge_width": {
+        "name": "Edge width"
+      },
       "ultrasonic_distance": {
         "name": "Ultrasonic sensor distance"
       },

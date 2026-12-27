@@ -45,6 +45,7 @@ _SETTINGS = (
     Command.GET_ULTRASONIC,
     Command.GET_ULTRASONIC_DISTANCE,
     Command.GET_EDGE_CUT,
+    Command.GET_CUT_WIDTH,
     Command.GET_RAIN_SENSOR,
     Command.GET_RAIN_DELAY,
 )
