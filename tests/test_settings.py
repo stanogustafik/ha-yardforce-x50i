@@ -19,6 +19,7 @@ pytestmark = pytest.mark.usefixtures("fast_client")
 
 PREFIX = "yard_force_x50i"
 DISTANCE = f"number.{PREFIX}_ultrasonic_sensor_distance"
+WIDTH = f"number.{PREFIX}_edge_width"
 DELAY = f"number.{PREFIX}_delay_after_rain"
 CLOCK = f"button.{PREFIX}_synchronize_clock"
 
@@ -66,8 +67,12 @@ async def test_switches(
 async def test_numbers(
     hass: HomeAssistant, mower: SimulatedMower, coordinator: MowerCoordinator
 ) -> None:
+    assert value(hass, WIDTH) == "30"
     assert value(hass, DISTANCE) == "30"
     assert value(hass, DELAY) == "180"
+    await call(hass, "set_value", WIDTH, value=20)
+    assert value(hass, WIDTH) == "20"
+    assert mower.values[0x09] == b"\x02"
     await call(hass, "set_value", DISTANCE, value=45)
     await call(hass, "set_value", DELAY, value=300)
     assert value(hass, DISTANCE) == "45"
@@ -75,6 +80,16 @@ async def test_numbers(
     assert mower.values[0x32] == b"\x01\x2c"
     with pytest.raises(ServiceValidationError):
         await call(hass, "set_value", DISTANCE, value=61)
+
+
+async def test_boundary_signal(
+    hass: HomeAssistant, mower: SimulatedMower, coordinator: MowerCoordinator
+) -> None:
+    entity_id = f"select.{PREFIX}_boundary_signal"
+    assert value(hass, entity_id) == "s1"
+    await call(hass, "select_option", entity_id, option="s2")
+    assert value(hass, entity_id) == "s2"
+    assert mower.values[0x0B] == b"\x02"
 
 
 async def test_shows_what_the_mower_kept(

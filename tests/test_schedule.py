@@ -1,6 +1,6 @@
 """The schedule, driven minute by minute against the simulated mower."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from typing import Any
@@ -12,6 +12,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 import voluptuous as vol
 
 from custom_components.yardforce_x50i.mowap import StateCode
+from custom_components.yardforce_x50i.rain import RainWatch
 from custom_components.yardforce_x50i.schedule import (
     DAYS_SCHEMA,
     Interval,
@@ -218,6 +219,144 @@ async def test_restart_docks_but_never_starts(
     assert await hass.config_entries.async_setup(entry.entry_id)
     await run_to("09:20")
     assert sent(mower) == []
+
+
+RAIN = "binary_sensor.rain"
+
+
+@pytest.fixture
+async def rainy(
+    hass: HomeAssistant, entry: MockConfigEntry, schedule: MowingSchedule
+) -> AsyncIterator[Callable[[str], Awaitable[None]]]:
+    """Follow a rain sensor with a drying time of 20 minutes, from 9 to 11."""
+    options = {"rain_sensor": RAIN, "weather": "weather.home", "drying_time": 20}
+    hass.config_entries.async_update_entry(entry, options=options)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    planned = entry.runtime_data.schedule
+    await planned.async_set_days(DAYS_SCHEMA(days(("09:00", "11:00"))))
+    stop = planned._rain.async_run(planned._rain_changed)
+
+    async def rain(state: str) -> None:
+        hass.states.async_set(RAIN, state)
+        await hass.async_block_till_done()
+
+    yield rain
+    stop()
+
+
+async def test_rain_postpones_the_start(
+    entry: MockConfigEntry, mower: SimulatedMower, run_to: RunTo, rainy: Any
+) -> None:
+    await rainy("on")
+    await run_to("09:30")
+    assert entry.runtime_data.schedule.as_dict()["raining"]
+    await rainy("off")
+    assert entry.runtime_data.schedule.as_dict()["dry_at"] == (
+        "2026-05-04T09:50:00+02:00"
+    )
+    await run_to("09:49")
+    assert sent(mower) == []
+    await run_to("09:50")
+    assert sent(mower) == [START]
+    await run_to("11:05")
+    assert sent(mower) == [START, DOCK]
+
+
+async def test_rain_interrupts_mowing(
+    mower: SimulatedMower, run_to: RunTo, rainy: Any
+) -> None:
+    await run_to("09:10")
+    await rainy("on")
+    await run_to("09:12")
+    assert sent(mower) == [START, DOCK]
+    mower.set_state(StateCode.CHARGING)
+    await rainy("unavailable")
+    await run_to("09:40")
+    assert sent(mower) == [START, DOCK, START]
+
+
+async def test_rain_until_the_end(
+    entry: MockConfigEntry, mower: SimulatedMower, run_to: RunTo, rainy: Any
+) -> None:
+    await rainy("on")
+    await run_to("10:30")
+    await rainy("off")
+    await run_to("11:05")
+    assert sent(mower) == []
+    assert entry.runtime_data.schedule.as_dict()["last_outcome"] == "rain"
+
+
+async def test_start_by_hand_in_the_rain(
+    hass: HomeAssistant, mower: SimulatedMower, run_to: RunTo, rainy: Any
+) -> None:
+    await run_to("09:10")
+    mower.set_state(StateCode.CHARGING)
+    await rainy("on")
+    await run_to("09:12")
+    await hass.services.async_call(
+        "lawn_mower", "start_mowing", {"entity_id": MOWER}, blocking=True
+    )
+    await run_to("09:30")
+    assert sent(mower) == [START, START]
+
+
+async def test_changed_times_during_rain(
+    entry: MockConfigEntry, mower: SimulatedMower, run_to: RunTo, rainy: Any
+) -> None:
+    await rainy("on")
+    await run_to("09:05")
+    await rainy("off")
+    await entry.runtime_data.schedule.async_set_days(
+        DAYS_SCHEMA(days(("09:30", "09:50")))
+    )
+    await run_to("09:28")
+    assert sent(mower) == []
+    await run_to("09:55")
+    assert sent(mower) == [START, DOCK]
+
+
+async def test_rain_is_remembered_after_a_restart(
+    hass: HomeAssistant, entry: MockConfigEntry, run_to: RunTo, rainy: Any
+) -> None:
+    await rainy("on")
+    await rainy("off")
+    await entry.runtime_data.schedule._async_save()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert entry.runtime_data.schedule.as_dict()["dry_at"]
+
+
+TOTAL = {"state_class": "total_increasing"}
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "states", "attributes", "raining", "wet"),
+    [
+        ("weather.home", ["sunny", "pouring"], {}, True, True),
+        ("weather.home", ["rainy", "cloudy"], {}, False, True),
+        ("weather.home", ["cloudy", "lightning"], {}, False, False),
+        ("sensor.rain", ["0", "0.4"], {"state_class": "measurement"}, True, True),
+        ("sensor.rain", ["5.2", "5.4"], TOTAL, False, True),
+        ("sensor.rain", ["5.2", "0"], TOTAL, False, False),
+        ("sensor.rain", ["unavailable", "5.2"], TOTAL, False, False),
+        ("sensor.rain", ["0", "unknown"], {}, False, False),
+    ],
+)
+async def test_what_counts_as_rain(
+    hass: HomeAssistant,
+    entity_id: str,
+    states: list[str],
+    attributes: dict[str, str],
+    raining: bool,
+    wet: bool,
+) -> None:
+    key = "weather" if entity_id.startswith("weather") else "rain_sensor"
+    watch = RainWatch(hass, {key: entity_id, "drying_time": 60})
+    hass.states.async_set(entity_id, states[0], attributes)
+    stop = watch.async_run(lambda: None)
+    hass.states.async_set(entity_id, states[1], attributes)
+    await hass.async_block_till_done()
+    stop()
+    assert (watch.raining, watch.wet) == (raining, wet)
 
 
 async def test_switch_and_next_start(

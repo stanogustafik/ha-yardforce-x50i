@@ -74,6 +74,23 @@
       "account_updated": "Účet bol aktualizovaný."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kosenie a dážď",
+        "description": "Kým prší a kým tráva neuschne, rozvrh v Home Assistante kosačku nespustí, a ak práve kosí, pošle ju späť. Ak uschne včas, kosenie pokračuje. Ručne sa dá kosačka spustiť kedykoľvek. Ak má kosiť za každého počasia, nechaj obe polia prázdne.",
+        "data": {
+          "rain_sensor": "Dažďový senzor",
+          "weather": "Počasie",
+          "drying_time": "Čas schnutia po daždi"
+        },
+        "data_description": {
+          "rain_sensor": "Senzor, ktorý je zapnutý, keď je mokro, alebo senzor množstva či intenzity zrážok.",
+          "weather": "Čaká, keď je aktuálne počasie dážď, krúpy alebo sneh. Predpoveď sa nepoužíva."
+        }
+      }
+    }
+  },
   "entity": {
     "sensor": {
       "state": {
@@ -146,6 +163,9 @@
       }
     },
     "number": {
+      "edge_width": {
+        "name": "Šírka okraja"
+      },
       "ultrasonic_distance": {
         "name": "Vzdialenosť ultrazvukového senzora"
       },
@@ -156,6 +176,15 @@
     "button": {
       "set_clock": {
         "name": "Synchronizovať čas"
+      }
+    },
+    "select": {
+      "boundary_signal": {
+        "name": "Signál obvodového kábla",
+        "state": {
+          "s1": "S1",
+          "s2": "S2"
+        }
       }
     }
   },

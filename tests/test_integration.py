@@ -49,7 +49,7 @@ async def test_entities(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     assert value(hass, CHARGING) == "off"
     registry = er.async_get(hass)
     await wait_until(
-        lambda: len(er.async_entries_for_config_entry(registry, entry.entry_id)) == 13
+        lambda: len(er.async_entries_for_config_entry(registry, entry.entry_id)) == 15
     )
     devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
     assert [device.sw_version for device in devices] == ["V1.02"]
@@ -223,3 +223,15 @@ def test_translations_are_complete() -> None:
     assert set(sensors["last_fault"]["state"]) == {
         code.name.lower() for code in ErrorCode
     }
+
+
+async def test_rain_options(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    options = {"weather": "weather.home", "drying_time": 90}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], options
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options == options
+    assert entry.state is ConfigEntryState.LOADED

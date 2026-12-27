@@ -65,6 +65,8 @@ Requires Home Assistant 2026.2 or newer. The integration icon is shown from 2026
 | Next scheduled mowing | When the schedule starts the mower next |
 | Ultrasonic sensor, Ultrasonic sensor distance | Settings stored in the mower |
 | Edge cutting | Setting stored in the mower (*Trimming* in the app) |
+| Edge width | Setting stored in the mower (*Width* under *Boundary set* in the app). |
+| Boundary signal | *Signal* in the app, S1 or S2. It has to match the charging station, otherwise the mower may not recognize the boundary wire. |
 | Rain sensor, Delay after rain | Settings stored in the mower |
 | Synchronize clock | Sets the mower's date and time to those of Home Assistant |
 | Last fault | The last fault the mower announced. It stays after the fault is gone. |
@@ -82,6 +84,12 @@ each day there and turn the schedule on. It is off after installation.
   times, other users see them.
 - Home Assistant starts the mower at the beginning of each time and sends it back at the
   end. Runs you start yourself outside these times are left alone.
+- To make the schedule wait for dry grass, open the integration's options (the gear in
+  **Settings → Devices & services → Yard Force X50i**) and choose a rain sensor, a weather
+  entity or both, and how long the grass dries. When it is wet, a start waits and a
+  scheduled run is sent back. Mowing begins or goes on when it dries at least 15 minutes
+  before the end of the scheduled time. A start in Home Assistant works in any weather. An
+  unavailable entity counts as dry.
 - A start is skipped when the mower reports a problem or cannot be started within
   5 minutes, so it does not set off when somebody switches it on later.
 - Nothing is started while Home Assistant is not running, and a missed start is not made up
