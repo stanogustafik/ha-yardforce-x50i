@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 from enum import StrEnum
@@ -166,16 +167,24 @@ class MowingSchedule:
     @property
     def next_start(self) -> datetime | None:
         """The next time the mower will be started."""
-        if not self._data.enabled:
-            return None
         now = dt_util.now()
-        for offset in range(8):
-            date = now.date() + timedelta(days=offset)
+        planned = self.planned(now, now + timedelta(days=8))
+        return next((start for start, _ in planned if start > now), None)
+
+    def planned(
+        self, begin: datetime, end: datetime
+    ) -> Iterator[tuple[datetime, datetime]]:
+        """Yield the intervals that overlap a time range. None while turned off."""
+        if not self._data.enabled:
+            return
+        begin, end = dt_util.as_local(begin), dt_util.as_local(end)
+        date = begin.date()
+        while date <= end.date():
             for interval in self._data.days[date.weekday()]:
-                start = _local(date, interval.start)
-                if start > now:
-                    return start
-        return None
+                start, stop = _local(date, interval.start), _local(date, interval.end)
+                if start < end and stop > begin:
+                    yield start, stop
+            date += timedelta(days=1)
 
     def as_dict(self) -> dict[str, Any]:
         """Return the schedule and its status for the panel."""

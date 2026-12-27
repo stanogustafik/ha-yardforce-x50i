@@ -24,6 +24,7 @@ from .conftest import value, wait_until
 from .simulator import SimulatedMower
 
 MOWER = "lawn_mower.yard_force_x50i"
+CALENDAR = "calendar.yard_force_x50i_mowing_schedule"
 SWITCH = "switch.yard_force_x50i_mowing_schedule"
 NEXT = "sensor.yard_force_x50i_next_scheduled_mowing"
 
@@ -232,6 +233,48 @@ async def test_switch_and_next_start(
     )
     assert value(hass, SWITCH) == "off"
     assert value(hass, NEXT) == "unknown"
+
+
+async def test_calendar(
+    hass: HomeAssistant, schedule: MowingSchedule, run_to: RunTo
+) -> None:
+    await schedule.async_set_days(
+        DAYS_SCHEMA(days(("09:00", "09:10"), ("23:00", "23:30")))
+    )
+
+    async def events(start: str, end: str) -> list[str]:
+        answer = await hass.services.async_call(
+            "calendar",
+            "get_events",
+            {"entity_id": CALENDAR, "start_date_time": start, "end_date_time": end},
+            blocking=True,
+            return_response=True,
+        )
+        return [event["start"] for event in answer[CALENDAR]["events"]]
+
+    assert await events("2026-05-04T09:05:00+02:00", "2026-05-11T09:01:00+02:00") == [
+        "2026-05-04T09:00:00+02:00",  # still running
+        "2026-05-04T23:00:00+02:00",
+        "2026-05-11T09:00:00+02:00",
+    ]
+    assert value(hass, CALENDAR) == "off"
+    await run_to("09:00")
+    await wait_until(lambda: value(hass, CALENDAR) == "on")
+    await run_to("09:10")
+    await wait_until(lambda: value(hass, CALENDAR) == "off")
+    assert hass.states.get(CALENDAR).attributes["start_time"] == "2026-05-04 23:00:00"
+
+    await schedule.async_set_enabled(False)
+    assert await events("2026-05-04T00:00:00+02:00", "2026-05-12T00:00:00+02:00") == []
+
+
+async def test_calendar_when_the_clocks_change(schedule: MowingSchedule) -> None:
+    sunday = [[], [], [], [], [], [], [{"start": "02:30", "end": "04:00"}]]
+    await schedule.async_set_days(DAYS_SCHEMA(sunday))
+    for month, day in ((3, 29), (10, 25)):
+        begin = datetime(2026, month, day, tzinfo=ZONE)
+        planned = list(schedule.planned(begin, begin + timedelta(days=1)))
+        assert [f"{s:%H:%M}-{e:%H:%M}" for s, e in planned] == ["02:30-04:00"]
 
 
 async def test_schedule_is_deleted_with_the_mower(

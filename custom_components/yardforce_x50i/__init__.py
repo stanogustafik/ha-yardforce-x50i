@@ -15,6 +15,7 @@ from .schedule import MowingSchedule, schedule_store
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = [
     Platform.BINARY_SENSOR,
+    Platform.CALENDAR,
     Platform.LAWN_MOWER,
     Platform.SENSOR,
     Platform.SWITCH,

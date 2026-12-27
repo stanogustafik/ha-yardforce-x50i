@@ -75,6 +75,11 @@
     }
   },
   "entity": {
+    "calendar": {
+      "schedule": {
+        "name": "Mowing schedule"
+      }
+    },
     "sensor": {
       "state": {
         "name": "State",

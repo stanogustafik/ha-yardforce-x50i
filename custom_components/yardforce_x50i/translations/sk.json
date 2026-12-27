@@ -75,6 +75,11 @@
     }
   },
   "entity": {
+    "calendar": {
+      "schedule": {
+        "name": "Rozvrh kosenia"
+      }
+    },
     "sensor": {
       "state": {
         "name": "Stav",

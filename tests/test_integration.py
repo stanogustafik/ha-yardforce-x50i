@@ -48,7 +48,7 @@ async def test_entities(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     assert value(hass, FAULT) == "unknown"
     assert value(hass, CHARGING) == "off"
     entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
-    assert len(entities) == 7
+    assert len(entities) == 8
     devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
     assert [device.sw_version for device in devices] == ["V1.02"]
 

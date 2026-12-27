@@ -8,7 +8,8 @@
 Custom integration for the Yard Force X50i robotic mower, which uses the MOWAP app. It
 reaches the mower through the MOWAP cloud or directly over WiFi.
 
-**The integration has not been tested on a real mower yet.** The protocol comes from static
+**Testing on a real mower has only begun.** A real X50i was added through the cloud.
+Commands and the schedule are not confirmed on it yet. The protocol comes from static
 analysis of MOWAP 1.5.2.
 
 ## Connection
@@ -61,6 +62,7 @@ Requires Home Assistant 2026.2 or newer. The integration icon is shown from 2026
 | Charging | Whether the mower is charging |
 | State | Detailed state, such as lifted, trapped or outside mowing hours |
 | Mowing schedule | Switch that turns the schedule in Home Assistant on and off, for example from a weather automation |
+| Mowing schedule (calendar) | Planned mowing for the standard calendar card. It is empty while the schedule is off. |
 | Next scheduled mowing | When the schedule starts the mower next |
 | Last fault | The last fault the mower announced. It stays after the fault is gone. |
 
@@ -69,6 +71,8 @@ Requires Home Assistant 2026.2 or newer. The integration icon is shown from 2026
 Administrators find **Mowing** (**Kosenie** in Slovak) in the sidebar. Set the times for
 each day there and turn the schedule on. It is off after installation.
 
+- To see the schedule on a dashboard, add the standard **Calendar** card with the calendar
+  *Mowing schedule*. Changes are made only in the panel.
 - Home Assistant starts the mower at the beginning of each time and sends it back at the
   end. Runs you start yourself outside these times are left alone.
 - A start is skipped when the mower reports a problem or cannot be started within
