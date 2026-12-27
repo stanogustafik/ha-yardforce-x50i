@@ -6,6 +6,7 @@ from datetime import datetime, time, timedelta
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -323,6 +324,131 @@ async def test_rain_is_remembered_after_a_restart(
     await entry.runtime_data.schedule._async_save()
     assert await hass.config_entries.async_reload(entry.entry_id)
     assert entry.runtime_data.schedule.as_dict()["dry_at"]
+
+
+SKIP = "switch.yard_force_x50i_skip_next_mowing"
+
+
+async def test_skips_only_the_next_start(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    schedule: MowingSchedule,
+    mower: SimulatedMower,
+    run_to: RunTo,
+) -> None:
+    await schedule.async_set_days(
+        DAYS_SCHEMA(days(("09:00", "09:10"), ("09:20", "09:30")))
+    )
+    await hass.services.async_call(
+        "switch", "turn_on", {"entity_id": SKIP}, blocking=True
+    )
+    assert value(hass, SKIP) == "on"
+    status = schedule.as_dict()
+    assert status["skipped"] == "2026-05-04T09:00:00+02:00"
+    assert status["next_start"] == "2026-05-04T09:20:00+02:00"
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await run_to("09:19")
+    assert sent(mower) == []
+    assert value(hass, SKIP) == "off"
+    status = entry.runtime_data.schedule.as_dict()
+    assert status["last_outcome"] == "skipped"
+    assert status["last_time"] == "2026-05-04T09:00:00+02:00"
+    await run_to("09:21")
+    assert sent(mower) == [START]
+
+
+async def test_skipping_can_be_taken_back(
+    schedule: MowingSchedule, mower: SimulatedMower, run_to: RunTo
+) -> None:
+    await schedule.async_set_skip(True)
+    assert schedule.as_dict()["next_start"] == "2026-05-11T09:00:00+02:00"
+    await schedule.async_set_skip(False)
+    await run_to("09:01")
+    assert sent(mower) == [START]
+
+
+async def test_skip_follows_the_schedule(
+    entry: MockConfigEntry, schedule: MowingSchedule
+) -> None:
+    await schedule.async_set_skip(True)
+    await schedule.async_set_days(DAYS_SCHEMA(days(("09:00", "09:30"))))
+    assert schedule.skipped
+    await schedule.async_set_days(DAYS_SCHEMA(days(("09:05", "09:30"))))
+    assert schedule.skipped is None
+    await schedule.async_set_skip(True)
+    await schedule.async_set_enabled(False)
+    assert schedule.skipped is None
+    with pytest.raises(ServiceValidationError):
+        await schedule.async_set_skip(True)
+
+
+async def test_skip_while_waiting_for_dry_grass(
+    entry: MockConfigEntry, mower: SimulatedMower, run_to: RunTo, rainy: Any
+) -> None:
+    planned = entry.runtime_data.schedule
+    await rainy("on")
+    await run_to("09:05")
+    status = planned.as_dict()
+    assert status["waiting_since"] == "2026-05-04T09:00:00+02:00"
+    assert status["waiting_outlook"] == "raining"
+    await planned.async_set_skip(True)
+    assert planned.as_dict()["skipped"] == "2026-05-04T09:00:00+02:00"
+    await rainy("off")
+    assert planned.as_dict()["waiting_outlook"] == "drying"
+    await run_to("09:40")
+    assert sent(mower) == []
+    assert planned.as_dict()["last_outcome"] == "skipped"
+    assert planned.skipped is None
+
+
+async def test_outlook(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    mower: SimulatedMower,
+    run_to: RunTo,
+    rainy: Any,
+) -> None:
+    planned = entry.runtime_data.schedule
+
+    def outlook() -> str:
+        return planned.as_dict()["next_outlook"]
+
+    assert outlook() == "ready"
+    await rainy("on")
+    assert outlook() == "raining"
+    await rainy("off")
+    assert outlook() == "drying"
+    await planned.async_set_days(DAYS_SCHEMA(days(("09:00", "09:30"))))
+    assert outlook() == "too_wet"
+    mower.set_state(StateCode.LIFTED)
+    await run_to("08:59")
+    assert outlook() == "mower_error"
+    mower.silent_commands = set(range(256))
+    await entry.runtime_data.coordinator.async_refresh()
+    assert outlook() == "no_contact"
+
+
+async def test_rain_is_shown_while_the_schedule_is_off(
+    hass: HomeAssistant, entry: MockConfigEntry, rainy: Any
+) -> None:
+    sensor = "sensor.yard_force_x50i_rain"
+    planned = entry.runtime_data.schedule
+    await planned.async_set_enabled(False)
+    assert value(hass, sensor) == "unknown"
+    await rainy("off")
+    assert value(hass, sensor) == "dry"
+    assert planned.as_dict()["rain"] == {
+        "state": "dry",
+        "sources": [
+            {"entity_id": RAIN, "state": "off", "available": True},
+            {"entity_id": "weather.home", "state": None, "available": False},
+        ],
+    }
+    await rainy("on")
+    assert value(hass, sensor) == "raining"
+    await rainy("unavailable")
+    assert value(hass, sensor) == "drying"
+    assert planned.as_dict()["rain"]["sources"][0]["available"] is False
 
 
 TOTAL = {"state_class": "total_increasing"}

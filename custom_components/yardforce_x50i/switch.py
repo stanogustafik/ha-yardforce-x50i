@@ -57,7 +57,9 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the switches."""
-    async_add_entities([ScheduleSwitch(entry.runtime_data)])
+    async_add_entities(
+        [ScheduleSwitch(entry.runtime_data), SkipSwitch(entry.runtime_data)]
+    )
     async_add_settings(entry, async_add_entities, SettingSwitch, SETTINGS)
 
 
@@ -87,6 +89,34 @@ class ScheduleSwitch(MowerEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the schedule off."""
         await self._schedule.async_set_enabled(False)
+
+
+class SkipSwitch(MowerEntity, SwitchEntity):
+    """Whether the next scheduled start is left out. Turns itself off after it."""
+
+    _attr_translation_key = "skip_next"
+
+    def __init__(self, runtime: MowerRuntimeData) -> None:
+        super().__init__(runtime.coordinator, "skip_next")
+        self._schedule = runtime.schedule
+
+    @property
+    def available(self) -> bool:
+        """The schedule belongs to Home Assistant, so it is always available."""
+        return True
+
+    @property
+    def is_on(self) -> bool:
+        """Return whether a start will be left out."""
+        return self._schedule.skipped is not None
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Leave out the next start."""
+        await self._schedule.async_set_skip(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Start as planned."""
+        await self._schedule.async_set_skip(False)
 
 
 class SettingSwitch(SettingEntity[bool], SwitchEntity):

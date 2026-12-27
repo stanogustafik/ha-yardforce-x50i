@@ -146,11 +146,27 @@
       },
       "next_start": {
         "name": "Najbližšie plánované kosenie"
+      },
+      "rain": {
+        "name": "Dážď",
+        "state": {
+          "dry": "Sucho",
+          "raining": "Prší",
+          "drying": "Tráva schne"
+        },
+        "state_attributes": {
+          "dry_at": {
+            "name": "Uschne o"
+          }
+        }
       }
     },
     "switch": {
       "schedule": {
         "name": "Rozvrh kosenia"
+      },
+      "skip_next": {
+        "name": "Vynechať najbližšie kosenie"
       },
       "ultrasonic": {
         "name": "Ultrazvukový senzor"
@@ -194,6 +210,9 @@
     },
     "not_connected": {
       "message": "Kosačka nie je pripojená."
+    },
+    "nothing_to_skip": {
+      "message": "Nie je naplánované žiadne kosenie, preto nie je čo vynechať."
     }
   }
 }

@@ -123,6 +123,7 @@ def _ws_subscribe(
         vol.Required("entry_id"): str,
         vol.Optional("enabled"): bool,
         vol.Optional("days"): DAYS_SCHEMA,
+        vol.Optional("skip_next"): bool,
     }
 )
 @websocket_api.async_response
@@ -137,6 +138,8 @@ async def _ws_save(
         await schedule.async_set_days(msg["days"])
     if "enabled" in msg:
         await schedule.async_set_enabled(msg["enabled"])
+    if "skip_next" in msg:
+        await schedule.async_set_skip(msg["skip_next"])
     connection.send_result(msg["id"], _describe(entry))
 
 

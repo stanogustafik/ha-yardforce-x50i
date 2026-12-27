@@ -14,9 +14,33 @@ const TEXTS = {
     already_mowing: "the mower was already mowing",
     mower_error: "skipped, the mower reported a problem",
     no_contact: "skipped, the mower could not be started within 5 minutes",
-    rain: "skipped because of rain",
-    raining: "It is raining. Scheduled mowing waits until the grass is dry.",
-    drying: "The grass is drying after rain. Scheduled mowing waits until",
+    outcomeRain: "skipped because of rain",
+    skipped: "skipped as you asked",
+    outlook: {
+      ready: "It will start on time.",
+      raining: "It is raining. The start will wait if it is still wet.",
+      drying: "The grass will be dry later, so it will start at",
+      too_wet: "It will be left out, the grass will not be dry in time.",
+      mower_error: "The mower reports a problem and will not start until it is solved.",
+      no_contact: "The mower cannot be reached now.",
+    },
+    waiting: "Waiting since",
+    waitingOutlook: {
+      ready: "The mower is about to start.",
+      raining: "It is raining.",
+      drying: "The grass is drying. Mowing will start at",
+      too_wet: "The grass will not be dry in time.",
+      mower_error: "The mower reports a problem.",
+      no_contact: "The mower cannot be reached.",
+    },
+    rain: { dry: "Dry", raining: "Raining", drying: "Grass will be dry:" },
+    rainUnknown: "Rain is not being watched",
+    unavailable: "unavailable",
+    skip: "Skip it",
+    skipping: "Will be skipped",
+    unskip: "Do not skip",
+    addShort: "+ time",
+    copyShort: "To all days",
     add: "Add time",
     remove: "Remove",
     copy: "Copy to all days",
@@ -46,9 +70,33 @@ const TEXTS = {
     already_mowing: "kosačka už kosila",
     mower_error: "vynechaný, kosačka hlásila problém",
     no_contact: "vynechaný, kosačku sa nepodarilo spustiť do 5 minút",
-    rain: "vynechaný pre dážď",
-    raining: "Prší. Kosenie podľa rozvrhu čaká, kým tráva uschne.",
-    drying: "Tráva po daždi schne. Kosenie podľa rozvrhu čaká do:",
+    outcomeRain: "vynechaný pre dážď",
+    skipped: "vynechaný na želanie",
+    outlook: {
+      ready: "Spustí sa načas.",
+      raining: "Práve prší. Ak bude ešte mokro, štart počká.",
+      drying: "Tráva uschne neskôr, preto sa spustí o",
+      too_wet: "Vynechá sa, tráva neuschne včas.",
+      mower_error: "Kosačka hlási problém. Kým sa neodstráni, nespustí sa.",
+      no_contact: "Kosačka je teraz nedostupná.",
+    },
+    waiting: "Čaká sa od",
+    waitingOutlook: {
+      ready: "Kosačka sa práve spúšťa.",
+      raining: "Prší.",
+      drying: "Tráva schne. Kosenie sa začne o",
+      too_wet: "Tráva neuschne včas.",
+      mower_error: "Kosačka hlási problém.",
+      no_contact: "Kosačka je nedostupná.",
+    },
+    rain: { dry: "Sucho", raining: "Prší", drying: "Tráva uschne:" },
+    rainUnknown: "Dážď sa teraz nesleduje",
+    unavailable: "nedostupné",
+    skip: "Vynechať",
+    skipping: "Vynechá sa",
+    unskip: "Nevynechať",
+    addShort: "+ čas",
+    copyShort: "Na všetky dni",
     add: "Pridať čas",
     remove: "Odstrániť",
     copy: "Kopírovať na všetky dni",
@@ -69,6 +117,12 @@ const TEXTS = {
   },
 };
 
+const RAIN_ICONS = {
+  dry: "mdi:weather-sunny",
+  raining: "mdi:weather-pouring",
+  drying: "mdi:water-percent",
+};
+
 const STYLE = `
   :host { display: block; container-type: inline-size; color: var(--primary-text-color); }
   :host(yardforce-x50i-panel) { min-height: 100%; background: var(--primary-background-color); }
@@ -78,9 +132,41 @@ const STYLE = `
   h2 { font-size: 18px; font-weight: 500; margin: 8px 0; }
   .card { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
   .switch { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-weight: 500; }
-  .switch input { width: 22px; height: 22px; flex: none; accent-color: var(--primary-color); }
   .hint { color: var(--secondary-text-color); margin: 4px 0 0; line-height: 1.4; }
-  .rain { color: var(--primary-text-color); font-weight: 500; }
+  .news { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; line-height: 1.4; }
+  .news strong { display: block; font-weight: 500; }
+  .news span { color: var(--secondary-text-color); }
+  .news button { flex: none; margin-right: -10px; }
+  .rain { display: flex; gap: 8px; margin: 4px 0; line-height: 1.4; }
+  .rain ha-icon { flex: none; --mdc-icon-size: 20px; color: var(--secondary-text-color); }
+  .rain strong { font-weight: 500; margin-right: 8px; }
+  .rain span { display: inline-block; margin-right: 8px; color: var(--secondary-text-color); }
+  .rain span.missing { color: var(--error-color); }
+  .title { display: flex; align-items: center; justify-content: space-between; padding: 12px 0 4px; }
+  .title h2 { font-size: var(--ha-card-header-font-size, 20px); font-weight: 400; margin: 0; }
+  input[role="switch"] { appearance: none; flex: none; width: 40px; height: 22px; margin: 0; border-radius: 11px; background: var(--disabled-color, #888); cursor: pointer; position: relative; transition: background 0.15s; }
+  input[role="switch"]::before { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left 0.15s; }
+  input[role="switch"]:checked { background: var(--primary-color); }
+  input[role="switch"]:checked::before { left: 21px; }
+  input[role="switch"]:disabled { opacity: 0.5; cursor: default; }
+  .week { margin-top: 8px; }
+  .bar { display: grid; grid-template-columns: 28px 1fr; align-items: center; width: 100%; min-height: 24px; padding: 0 4px; font-size: 13px; color: var(--primary-text-color); text-align: left; }
+  .bar.open { background: var(--secondary-background-color); font-weight: 700; }
+  .track { position: relative; height: 12px; border-radius: 6px; overflow: hidden; background: var(--divider-color); }
+  .track i { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 6px; background: var(--primary-color); }
+  .track i.skipped { background: repeating-linear-gradient(135deg, var(--primary-color) 0 3px, transparent 3px 7px); }
+  .off .track i { background: var(--secondary-text-color); opacity: 0.6; }
+  .axis { display: flex; justify-content: space-between; padding: 0 4px 0 32px; font-size: 11px; color: var(--secondary-text-color); }
+  .editor { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 8px; }
+  .editor .head { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; }
+  .editor .head button { margin-right: -10px; }
+  .editor h3 { font-size: 14px; font-weight: 500; margin: 0; }
+  .pill { display: inline-flex; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 17px; background: var(--secondary-background-color); }
+  .pill input[type="time"] { height: 34px; width: auto; padding: 0 2px; border: 0; background: none; }
+  .pill input[aria-invalid="true"] { color: var(--error-color); }
+  .pill input::-webkit-calendar-picker-indicator { display: none; }
+  .pill button { min-height: 34px; margin-right: -10px; color: var(--secondary-text-color); }
+  @media (pointer: coarse) { .bar { min-height: 30px; } .pill, .pill input[type="time"], .pill button { min-height: 40px; } .pill { border-radius: 20px; } }
   .day { display: grid; grid-template-columns: 110px 1fr; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--divider-color); }
   .day:first-child { border-top: 0; padding-top: 0; }
   .day h3 { font-size: 15px; font-weight: 500; margin: 0; line-height: 40px; }
@@ -197,7 +283,13 @@ class ScheduleView extends HTMLElement {
       });
       if (changes.days) {
         this._drafts.delete(mower.entry_id);
-        this._messages.set(mower.entry_id, { text: this._t.saved });
+        const message = { text: this._t.saved };
+        this._messages.set(mower.entry_id, message);
+        setTimeout(() => {
+          if (this._messages.get(mower.entry_id) !== message) return;
+          this._messages.delete(mower.entry_id);
+          if (!this._typing) this._render();
+        }, 4000);
       }
       this._mowers = this._mowers.map((other) =>
         other.entry_id === saved.entry_id ? saved : other,
@@ -249,14 +341,10 @@ class ScheduleView extends HTMLElement {
       ? this._messages.get(id)
       : { text: t.invalid, error: true };
     return [
-      this._mowers.length > 1 ? el("h2", {}, mower.title) : "",
+      this._heading(mower),
       this._status(mower),
       this._ownSchedule(this._own.get(id)),
-      el(
-        "div",
-        { className: "card" },
-        ...days.map((day, index) => this._day(mower, day, index)),
-      ),
+      this._week(mower, days),
       el(
         "div",
         { className: draft || message ? "footer" : "footer idle" },
@@ -297,32 +385,123 @@ class ScheduleView extends HTMLElement {
 
   _status(mower) {
     const t = this._t;
-    const toggle = el("input", {
+    return el(
+      "div",
+      { className: "card" },
+      el("label", { className: "switch" }, t.enabled, this._toggle(mower)),
+      el("p", { className: "hint" }, t.enabledHint),
+      this._rain(mower),
+      ...this._news(mower),
+      mower.last_time ? this._last(mower) : null,
+    );
+  }
+
+  _heading(mower) {
+    return this._mowers.length > 1 ? el("h2", {}, mower.title) : "";
+  }
+
+  _week(mower, days) {
+    return el(
+      "div",
+      { className: "card" },
+      ...days.map((day, index) => this._day(mower, day, index)),
+    );
+  }
+
+  _toggle(mower) {
+    return el("input", {
       id: `${mower.entry_id}-enabled`,
       type: "checkbox",
+      role: "switch",
+      "aria-label": this._t.enabled,
       checked: mower.enabled,
       disabled: !this._editable,
       onchange: (event) => this._save(mower, { enabled: event.target.checked }),
     });
-    const rain = mower.raining
-      ? t.raining
-      : mower.dry_at && `${t.drying} ${this._when(mower.dry_at)}`;
-    const next = mower.next_start ? this._when(mower.next_start) : t.nothing;
+  }
+
+  // What the schedule knows about rain and from which entities.
+  _rain(mower) {
+    if (!mower.rain) return null;
+    const t = this._t;
+    const { state, sources } = mower.rain;
+    const icon = el("ha-icon");
+    icon.icon = RAIN_ICONS[state] ?? "mdi:weather-cloudy-alert";
+    const until = state === "drying" ? ` ${this._when(mower.dry_at)}` : "";
     return el(
       "div",
-      { className: "card" },
-      el("label", { className: "switch" }, t.enabled, toggle),
-      el("p", { className: "hint" }, t.enabledHint),
-      mower.enabled && rain ? el("p", { className: "hint rain" }, rain) : null,
-      mower.enabled ? el("p", { className: "hint" }, `${t.next}: ${next}`) : null,
-      mower.last_time
-        ? el(
-            "p",
-            { className: "hint" },
-            `${t.last}: ${this._when(mower.last_time)}, ${t[mower.last_outcome]}`,
-          )
-        : null,
+      { className: "rain" },
+      icon,
+      el(
+        "div",
+        {},
+        el("strong", {}, state ? t.rain[state] + until : t.rainUnknown),
+        ...sources.map((source) => this._source(source)),
+      ),
     );
+  }
+
+  _source({ entity_id, state, available }) {
+    const known = this._hass.states[entity_id];
+    const name = known?.attributes.friendly_name ?? entity_id;
+    const text = available
+      ? (this._hass.formatEntityState?.({ ...known, entity_id, state }) ?? state)
+      : this._t.unavailable;
+    return el("span", { className: available ? "" : "missing" }, `${name}: ${text}`);
+  }
+
+  // What waits now, what comes next and what will be skipped.
+  _news(mower) {
+    const t = this._t;
+    if (!mower.enabled) return [];
+    const skip = (skip_next) =>
+      this._editable &&
+      el(
+        "button",
+        {
+          id: `${mower.entry_id}-skip`,
+          onclick: () => this._save(mower, { skip_next }),
+        },
+        skip_next ? t.skip : t.unskip,
+      );
+    const line = (text, detail, button) =>
+      el(
+        "div",
+        { className: "news" },
+        el("div", {}, el("strong", {}, text), detail && el("span", {}, detail)),
+        button || null,
+      );
+    const outlook = (texts, state) =>
+      state === "drying"
+        ? `${texts.drying} ${this._clock(mower.dry_at)}.`
+        : texts[state];
+    const { skipped, waiting_since: waiting, next_start: next } = mower;
+    const skipsWaiting = skipped && skipped === waiting;
+    return [
+      waiting &&
+        !skipsWaiting &&
+        line(
+          `${t.waiting} ${this._clock(waiting)}`,
+          outlook(t.waitingOutlook, mower.waiting_outlook),
+          !skipped && skip(true),
+        ),
+      skipped && line(`${t.skipping}: ${this._when(skipped)}`, null, skip(false)),
+      next
+        ? line(
+            `${t.next}: ${this._when(next)}`,
+            outlook(t.outlook, mower.next_outlook),
+            !skipped && !waiting && skip(true),
+          )
+        : line(`${t.next}: ${t.nothing}`),
+    ].filter(Boolean);
+  }
+
+  _last(mower) {
+    const t = this._t;
+    const outcome =
+      mower.last_outcome === "rain" ? t.outcomeRain : t[mower.last_outcome];
+    const text = `${t.last}: ${this._when(mower.last_time)}, ${outcome}`;
+    return el("p", { className: "hint" }, text);
   }
 
   _ownSchedule(own) {
@@ -342,18 +521,7 @@ class ScheduleView extends HTMLElement {
     const t = this._t;
     const id = `${mower.entry_id}-${index}`;
     const name = this._dayName(index, "long");
-    const time = (position, key, label) =>
-      el("input", {
-        id: `${id}-${position}-${key}`,
-        type: "time",
-        value: day[position][key],
-        "aria-label": `${name}, ${label}`,
-        "aria-invalid": !(day[position].start < day[position].end),
-        onchange: (event) =>
-          this._edit(mower, (days) => {
-            days[index][position][key] = event.target.value;
-          }),
-      });
+    const time = (position, key) => this._time(mower, day, index, position, key);
     const last = day.at(-1);
     if (!this._editable) {
       const times = day.map(({ start, end }) => el("div", {}, `${start} – ${end}`));
@@ -376,9 +544,9 @@ class ScheduleView extends HTMLElement {
               el(
                 "div",
                 { className: "interval" },
-                time(position, "start", t.from),
+                time(position, "start"),
                 "–",
-                time(position, "end", t.to),
+                time(position, "end"),
                 el(
                   "button",
                   {
@@ -425,6 +593,22 @@ class ScheduleView extends HTMLElement {
     );
   }
 
+  _time(mower, day, index, position, key) {
+    const { start, end } = day[position];
+    const label = key === "start" ? this._t.from : this._t.to;
+    return el("input", {
+      id: `${mower.entry_id}-${index}-${position}-${key}`,
+      type: "time",
+      value: day[position][key],
+      "aria-label": `${this._dayName(index, "long")}, ${label}`,
+      "aria-invalid": !(start < end),
+      onchange: (event) =>
+        this._edit(mower, (days) => {
+          days[index][position][key] = event.target.value;
+        }),
+    });
+  }
+
   _dayName(index, weekday) {
     // 1 January 2024 was a Monday.
     const date = new Date(Date.UTC(2024, 0, 1 + index));
@@ -440,6 +624,14 @@ class ScheduleView extends HTMLElement {
       weekday: "long",
       day: "numeric",
       month: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: this._hass.config.time_zone,
+    });
+  }
+
+  _clock(iso) {
+    return new Date(iso).toLocaleTimeString(this._hass.language, {
       hour: "2-digit",
       minute: "2-digit",
       timeZone: this._hass.config.time_zone,
@@ -500,7 +692,7 @@ class ScheduleCard extends ScheduleView {
   }
 
   getCardSize() {
-    return 9;
+    return 6;
   }
 
   getGridOptions() {
@@ -508,9 +700,155 @@ class ScheduleCard extends ScheduleView {
   }
 
   _frame(contents) {
-    const header = this._config?.title || this._t.title;
-    return [el("ha-card", { header }, el("div", { className: "content" }, ...contents))];
+    return [el("ha-card", {}, el("div", { className: "content" }, ...contents))];
   }
+
+  _heading(mower) {
+    const title = this._config?.title || this._t.title;
+    return el(
+      "div",
+      { className: "title" },
+      el("h2", {}, this._mowers.length > 1 ? mower.title : title),
+      this._toggle(mower),
+    );
+  }
+
+  _status(mower) {
+    const missed = !["started", "already_mowing"].includes(mower.last_outcome);
+    return el(
+      "div",
+      {},
+      this._rain(mower),
+      ...this._news(mower),
+      mower.last_time && missed ? this._last(mower) : null,
+    );
+  }
+
+  // One low row per day with the times as bars. Only the chosen day shows its times.
+  _week(mower, days) {
+    const open = this._open?.id === mower.entry_id ? this._open.index : null;
+    return el(
+      "div",
+      { className: mower.enabled ? "week" : "week off" },
+      ...days.map((day, index) => this._bar(mower, day, index, index === open)),
+      el(
+        "div",
+        { className: "axis", "aria-hidden": true },
+        ...[0, 6, 12, 18, 24].map((hour) => el("span", {}, String(hour))),
+      ),
+      open === null ? null : this._editor(mower, days[open], open),
+    );
+  }
+
+  _bar(mower, day, index, open) {
+    const times = day.map(({ start, end }) => `${start}–${end}`).join(", ");
+    const valid = day.filter(({ start, end }) => start && end && start < end);
+    return el(
+      "button",
+      {
+        id: `${mower.entry_id}-${index}-bar`,
+        className: open ? "bar open" : "bar",
+        "aria-expanded": open,
+        "aria-label": `${this._dayName(index, "long")}: ${times || this._t.free}`,
+        onclick: () => {
+          this._open = open ? null : { id: mower.entry_id, index };
+          this._render();
+        },
+      },
+      el("span", {}, this._dayName(index, "short")),
+      el(
+        "span",
+        { className: "track" },
+        ...valid.map(({ start, end }) => {
+          const from = dayShare(start);
+          const mark = el("i", {
+            className: this._isSkipped(mower, index, start) ? "skipped" : "",
+          });
+          mark.style.left = `${from}%`;
+          mark.style.width = `${dayShare(end) - from}%`;
+          return mark;
+        }),
+      ),
+    );
+  }
+
+  _isSkipped(mower, index, start) {
+    if (!mower.skipped) return false;
+    const skipped = new Date(mower.skipped);
+    const day = skipped.toLocaleDateString(this._hass.language, {
+      weekday: "long",
+      timeZone: this._hass.config.time_zone,
+    });
+    const time = skipped.toLocaleTimeString("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: this._hass.config.time_zone,
+    });
+    return time === start && day.toLowerCase() === this._dayName(index, "long").toLowerCase();
+  }
+
+  _editor(mower, day, index) {
+    const t = this._t;
+    const id = `${mower.entry_id}-${index}`;
+    const name = this._dayName(index, "long");
+    const button = (key, text, label, change) =>
+      el(
+        "button",
+        {
+          id: `${id}-${key}`,
+          "aria-label": `${label}: ${name}`,
+          onclick: () => this._edit(mower, change),
+        },
+        text,
+      );
+    return el(
+      "div",
+      { className: "editor" },
+      el(
+        "div",
+        { className: "head" },
+        el("h3", {}, name),
+        this._editable && day.length
+          ? button("copy", t.copyShort, t.copy, (days) =>
+              days.forEach((_, other) => {
+                days[other] = structuredClone(days[index]);
+              }),
+            )
+          : null,
+      ),
+      ...day.map((interval, position) =>
+        el(
+          "div",
+          { className: "pill" },
+          ...(this._editable
+            ? [
+                this._time(mower, day, index, position, "start"),
+                "–",
+                this._time(mower, day, index, position, "end"),
+                button(
+                  `${position}-remove`,
+                  "✕",
+                  `${t.remove} ${interval.start}`,
+                  (days) => days[index].splice(position, 1),
+                ),
+              ]
+            : [`${interval.start} – ${interval.end}`]),
+        ),
+      ),
+      day.length ? null : el("span", { className: "message" }, t.free),
+      this._editable
+        ? button("add", t.addShort, t.add, (days) =>
+            days[index].push(nextInterval(day.at(-1))),
+          )
+        : null,
+    );
+  }
+}
+
+// How much of the day has passed at a time, in percent.
+function dayShare(time) {
+  const [hours, minutes] = time.split(":").map(Number);
+  return ((hours * 60 + minutes) / 1440) * 100;
 }
 
 // Suggest two hours, starting an hour after the previous interval.
@@ -521,6 +859,9 @@ function nextInterval(previous) {
   return { start: format(hour), end: format(hour + 2) };
 }
 
+// Home Assistant replaces the element registry while it starts. What was defined earlier
+// is lost, and this file may load first.
+await customElements.whenDefined("home-assistant");
 customElements.define("yardforce-x50i-panel", SchedulePanel);
 customElements.define("yardforce-x50i-schedule-card", ScheduleCard);
 

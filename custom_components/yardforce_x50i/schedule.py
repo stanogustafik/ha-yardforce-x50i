@@ -10,7 +10,7 @@ import logging
 from typing import Any
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
@@ -86,6 +86,18 @@ class Outcome(StrEnum):
     MOWER_ERROR = "mower_error"
     NO_CONTACT = "no_contact"
     RAIN = "rain"
+    SKIPPED = "skipped"
+
+
+class Outlook(StrEnum):
+    """What to expect of a start, judged by what is known now."""
+
+    READY = "ready"
+    RAINING = "raining"
+    DRYING = "drying"  # it will begin later, when the grass is dry
+    TOO_WET = "too_wet"  # the grass will not be dry in time
+    MOWER_ERROR = "mower_error"
+    NO_CONTACT = "no_contact"
 
 
 @dataclass(slots=True)
@@ -99,6 +111,8 @@ class ScheduleData:
     last_time: datetime | None = None
     last_outcome: Outcome | None = None
     last_rain: datetime | None = None
+    skip: datetime | None = None
+    """The start that somebody chose to skip."""
 
     def as_dict(self) -> dict[str, Any]:
         """Convert to JSON types."""
@@ -109,6 +123,7 @@ class ScheduleData:
             "last_time": self.last_time and self.last_time.isoformat(),
             "last_outcome": self.last_outcome,
             "last_rain": self.last_rain and self.last_rain.isoformat(),
+            "skip": self.skip and self.skip.isoformat(),
         }
 
     def days_as_list(self) -> list[list[dict[str, str]]]:
@@ -128,6 +143,7 @@ class ScheduleData:
             last_time=_datetime(stored["last_time"]),
             last_outcome=stored["last_outcome"] and Outcome(stored["last_outcome"]),
             last_rain=_datetime(stored.get("last_rain")),
+            skip=_datetime(stored.get("skip")),
         )
 
 
@@ -169,6 +185,7 @@ class MowingSchedule:
         self._rain = RainWatch(hass, coordinator.config_entry.options)
         self._rain_break: _RainBreak | None = None
         self._rain_ignored = False
+        self._announced: dict[str, Any] | None = None
         self._lock = asyncio.Lock()
 
     async def async_load(self) -> None:
@@ -182,24 +199,39 @@ class MowingSchedule:
         """Watch the time until the returned function is called."""
         stop_ticks = async_track_time_change(self._hass, self.async_tick, second=0)
         stop_rain = self._rain.async_run(self._rain_changed)
+        stop_mower = self._coordinator.async_add_listener(self._announce)
 
         @callback
         def stop() -> None:
             stop_ticks()
             stop_rain()
+            stop_mower()
 
         return stop
 
     @callback
     def _rain_changed(self) -> None:
-        self._data.last_rain = self._rain.last_rain
-        self._store.async_delay_save(self._data.as_dict, 10)
-        async_dispatcher_send(self._hass, SIGNAL_SCHEDULES_CHANGED)
+        if self._data.last_rain != self._rain.last_rain:
+            self._data.last_rain = self._rain.last_rain
+            self._store.async_delay_save(self._data.as_dict, 10)
+        self._announce()
+
+    @callback
+    def _announce(self) -> None:
+        """Tell the panel and the card, unless they would show the same."""
+        if (status := self.as_dict()) != self._announced:
+            self._announced = status
+            async_dispatcher_send(self._hass, SIGNAL_SCHEDULES_CHANGED)
 
     @callback
     def async_started_by_user(self) -> None:
         """Somebody started the mower, so this rain no longer brings it home."""
         self._rain_ignored = self._rain.wet
+
+    @property
+    def rain(self) -> RainWatch:
+        """What is known about rain."""
+        return self._rain
 
     @property
     def enabled(self) -> bool:
@@ -209,29 +241,81 @@ class MowingSchedule:
     @property
     def next_start(self) -> datetime | None:
         """The next time the mower will be started."""
+        return (start := self._next()) and start.time
+
+    def _next(self) -> _DueStart | None:
         if not self._data.enabled:
             return None
         now = dt_util.now()
-        for offset in range(8):
+        # Two weeks, because the only start of the week may be skipped.
+        for offset in range(15):
             date = now.date() + timedelta(days=offset)
             for interval in self._data.days[date.weekday()]:
                 start = _local(date, interval.start)
-                if start > now:
-                    return start
+                if start > now and start != self._data.skip:
+                    return _DueStart(start, _local(date, interval.end))
         return None
+
+    @property
+    def _waiting(self) -> _DueStart | _RainBreak | None:
+        """The interval that has begun, but still waits for the mower to go out."""
+        return self._rain_break or self._due
+
+    @property
+    def skipped(self) -> datetime | None:
+        """The start that will be left out."""
+        if (skip := self._data.skip) is None:
+            return None
+        waiting = self._waiting
+        if skip > dt_util.now() or (waiting and waiting.time == skip):
+            return skip
+        return None
+
+    async def async_set_skip(self, skip: bool) -> None:
+        """Leave out one start, the waiting or the next one, or take that back."""
+        if not skip:
+            self._data.skip = None
+        elif self.skipped is None:
+            if (start := self._waiting or self._next()) is None:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="nothing_to_skip"
+                )
+            self._data.skip = start.time
+        await self._async_save()
+
+    def _outlook(self, start: _DueStart | _RainBreak) -> Outlook:
+        dry_at = self._rain.dry_at
+        if not self._coordinator.last_update_success:
+            return Outlook.NO_CONTACT
+        if self._coordinator.data.activity is Activity.ERROR:
+            return Outlook.MOWER_ERROR
+        if self._rain.raining:
+            return Outlook.RAINING
+        if dry_at and dry_at > start.time:
+            too_late = dry_at + MIN_RUN > start.end
+            return Outlook.TOO_WET if too_late else Outlook.DRYING
+        return Outlook.READY
 
     def as_dict(self) -> dict[str, Any]:
         """Return the schedule and its status for the panel."""
-        next_start = self.next_start
+        upcoming = self._next()
+        waiting = self._waiting
+        skipped = self.skipped
         dry_at = self._rain.dry_at
         return {
             "enabled": self._data.enabled,
             "days": self._data.days_as_list(),
-            "next_start": next_start and next_start.isoformat(),
+            "next_start": upcoming and upcoming.time.isoformat(),
+            "next_outlook": upcoming and self._outlook(upcoming),
+            "waiting_since": waiting and waiting.time.isoformat(),
+            "waiting_outlook": waiting and self._outlook(waiting),
+            "skipped": skipped and skipped.isoformat(),
             "last_time": self._data.last_time and self._data.last_time.isoformat(),
             "last_outcome": self._data.last_outcome,
             "raining": self._rain.raining,
             "dry_at": dry_at and dry_at.isoformat(),
+            "rain": self._rain.configured
+            and {"state": self._rain.state, "sources": self._rain.sources()},
         }
 
     async def async_set_enabled(self, enabled: bool) -> None:
@@ -240,6 +324,7 @@ class MowingSchedule:
         if not enabled:
             self._due = None
             self._rain_break = None
+            self._data.skip = None
         await self._async_save()
 
     async def async_set_days(self, days: list[tuple[Interval, ...]]) -> None:
@@ -258,11 +343,15 @@ class MowingSchedule:
                 ),
                 now,
             )
+        if (skip := self.skipped) and skip > dt_util.now():
+            start = skip.astimezone(dt_util.get_default_time_zone())
+            if all(i.start != start.time() for i in days[start.weekday()]):
+                self._data.skip = None
         await self._async_save()
 
     async def _async_save(self) -> None:
         await self._store.async_save(self._data.as_dict())
-        async_dispatcher_send(self._hass, SIGNAL_SCHEDULES_CHANGED)
+        self._announce()
         self._coordinator.async_update_listeners()
 
     async def async_tick(self, now: datetime) -> None:
@@ -275,13 +364,14 @@ class MowingSchedule:
                     now.minute,
                 ):
                     end = _local(now.date(), interval.end)
-                    self._due = _DueStart(now, end)
+                    self._due = _DueStart(_local(now.date(), interval.start), end)
         if self._lock.locked():  # still waiting for the mower, the next tick follows
             return
         async with self._lock:
             await self._async_return(now)
             await self._async_follow_rain(now)
             await self._async_start(now)
+        self._announce()
 
     async def _async_return(self, now: datetime) -> None:
         if (return_at := self._data.return_at) is None or now < return_at:
@@ -305,7 +395,7 @@ class MowingSchedule:
     async def _async_follow_rain(self, now: datetime) -> None:
         """Interrupt mowing while it is wet and go on when it is dry."""
         if self._rain.wet:
-            if due := self._due:
+            if (due := self._due) and due.time != self._data.skip:
                 self._rain_break = _RainBreak(due.time, due.end, started=False)
                 self._due = None
             elif (
@@ -338,12 +428,21 @@ class MowingSchedule:
                 await self._async_save()
         elif not self._rain.wet:
             self._rain_break = None
-            self._due = _DueStart(now, rain_break.end)
+            if rain_break.time != self._data.skip:
+                self._due = _DueStart(now, rain_break.end)
+            elif not rain_break.started:
+                self._data.last_time = rain_break.time
+                self._data.last_outcome = Outcome.SKIPPED
+                await self._async_save()
 
     async def _async_start(self, now: datetime) -> None:
         if (due := self._due) is None:
             return
-        outcome = await self._async_try_start(due)
+        if due.time == self._data.skip:
+            outcome: Outcome | None = Outcome.SKIPPED
+            self._data.skip = None
+        else:
+            outcome = await self._async_try_start(due)
         if self._due is not due:  # the schedule was changed in the meantime
             return
         if outcome is None:

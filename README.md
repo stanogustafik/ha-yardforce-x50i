@@ -62,6 +62,8 @@ Requires Home Assistant 2026.2 or newer. The integration icon is shown from 2026
 | Charging | Whether the mower is charging |
 | State | Detailed state, such as lifted, trapped or outside mowing hours |
 | Mowing schedule | Switch that turns the schedule in Home Assistant on and off, for example from a weather automation |
+| Skip next mowing | Switch that leaves out the next scheduled start and then turns itself off |
+| Rain | Dry, raining or grass drying, with the time when it will be dry. Exists when a rain sensor or weather is chosen. |
 | Next scheduled mowing | When the schedule starts the mower next |
 | Ultrasonic sensor, Ultrasonic sensor distance | Settings stored in the mower |
 | Edge cutting | Setting stored in the mower (*Trimming* in the app) |
@@ -84,12 +86,16 @@ each day there and turn the schedule on. It is off after installation.
   times, other users see them.
 - Home Assistant starts the mower at the beginning of each time and sends it back at the
   end. Runs you start yourself outside these times are left alone.
+- The panel and the card show whether the next start will run on time or what holds it, and
+  why the last one did not happen. **Skip it** leaves out only that start and can be taken
+  back until then. If mowing is waiting, for example for dry grass, that one is skipped.
 - To make the schedule wait for dry grass, open the integration's options (the gear in
   **Settings → Devices & services → Yard Force X50i**) and choose a rain sensor, a weather
   entity or both, and how long the grass dries. When it is wet, a start waits and a
   scheduled run is sent back. Mowing begins or goes on when it dries at least 15 minutes
   before the end of the scheduled time. A start in Home Assistant works in any weather. An
-  unavailable entity counts as dry.
+  unavailable entity counts as dry. The panel and the card always show what the chosen
+  entities report, also while the schedule is off.
 - A start is skipped when the mower reports a problem or cannot be started within
   5 minutes, so it does not set off when somebody switches it on later.
 - Nothing is started while Home Assistant is not running, and a missed start is not made up
