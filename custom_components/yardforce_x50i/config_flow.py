@@ -6,24 +6,47 @@ from collections.abc import Mapping
 import logging
 from typing import Any
 
+from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
+    OptionsFlowWithReload,
 )
-from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
+from homeassistant.const import (
+    CONF_HOST,
+    CONF_PASSWORD,
+    CONF_PORT,
+    CONF_USERNAME,
+    UnitOfTime,
+)
+from homeassistant.core import callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.selector import (
+    EntityFilterSelectorConfig,
+    EntitySelector,
+    EntitySelectorConfig,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
 )
 import voluptuous as vol
 
-from .const import CONF_ALIAS, CONF_MAC, CONF_PASSWORD_HASH, DOMAIN
+from .const import (
+    CONF_ALIAS,
+    CONF_DRYING_TIME,
+    CONF_MAC,
+    CONF_PASSWORD_HASH,
+    CONF_RAIN_SENSOR,
+    CONF_WEATHER,
+    DOMAIN,
+)
 from .coordinator import create_client, uses_cloud
 from .mowap import (
     DIRECT_HOST,
@@ -58,6 +81,37 @@ CLOUD_SCHEMA = vol.Schema(
         ),
     }
 )
+OPTIONS_SCHEMA = vol.Schema(
+    {
+        vol.Optional(CONF_RAIN_SENSOR): EntitySelector(
+            EntitySelectorConfig(
+                filter=[
+                    EntityFilterSelectorConfig(domain="binary_sensor"),
+                    EntityFilterSelectorConfig(
+                        domain="sensor",
+                        device_class=[
+                            SensorDeviceClass.PRECIPITATION,
+                            SensorDeviceClass.PRECIPITATION_INTENSITY,
+                        ],
+                    ),
+                ]
+            )
+        ),
+        vol.Optional(CONF_WEATHER): EntitySelector(
+            EntitySelectorConfig(domain="weather")
+        ),
+        # Not zero, because a sensor that adds up the rain only shows that it rained.
+        vol.Required(CONF_DRYING_TIME, default=120): NumberSelector(
+            NumberSelectorConfig(
+                min=15,
+                max=1440,
+                step=5,
+                unit_of_measurement=UnitOfTime.MINUTES,
+                mode=NumberSelectorMode.BOX,
+            )
+        ),
+    }
+)
 
 
 class MowerConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -65,6 +119,12 @@ class MowerConfigFlow(ConfigFlow, domain=DOMAIN):
 
     _username: str
     _account: CloudAccount
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> MowerOptionsFlow:
+        """Offer the options."""
+        return MowerOptionsFlow()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -218,3 +278,20 @@ class MowerConfigFlow(ConfigFlow, domain=DOMAIN):
         if client.mac and not cloud:
             await self.async_set_unique_id(format_mac(client.mac.hex()))
         return {}
+
+
+class MowerOptionsFlow(OptionsFlowWithReload):
+    """Asks what the schedule should know about rain."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose the entities."""
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(
+                OPTIONS_SCHEMA, self.config_entry.options
+            ),
+        )

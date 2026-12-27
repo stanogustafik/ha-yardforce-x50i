@@ -10,7 +10,7 @@ from homeassistant.components.lawn_mower import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .coordinator import MowerConfigEntry, MowerCoordinator
+from .coordinator import MowerConfigEntry, MowerRuntimeData
 from .entity import MowerEntity
 
 PARALLEL_UPDATES = 1
@@ -22,7 +22,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the mower."""
-    async_add_entities([YardForceMower(entry.runtime_data.coordinator)])
+    async_add_entities([YardForceMower(entry.runtime_data)])
 
 
 class YardForceMower(MowerEntity, LawnMowerEntity):
@@ -35,8 +35,9 @@ class YardForceMower(MowerEntity, LawnMowerEntity):
         | LawnMowerEntityFeature.DOCK
     )
 
-    def __init__(self, coordinator: MowerCoordinator) -> None:
-        super().__init__(coordinator, "mower")
+    def __init__(self, data: MowerRuntimeData) -> None:
+        super().__init__(data.coordinator, "mower")
+        self._schedule = data.schedule
 
     @property
     def activity(self) -> LawnMowerActivity | None:
@@ -46,6 +47,7 @@ class YardForceMower(MowerEntity, LawnMowerEntity):
 
     async def async_start_mowing(self) -> None:
         """Start mowing."""
+        self._schedule.async_started_by_user()
         await self.coordinator.async_execute(self.coordinator.client.start())
 
     async def async_pause(self) -> None:

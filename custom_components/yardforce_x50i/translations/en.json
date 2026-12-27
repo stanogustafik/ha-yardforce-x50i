@@ -74,6 +74,23 @@
       "account_updated": "The account was updated."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Mowing and rain",
+        "description": "While it rains and until the grass is dry, the schedule in Home Assistant does not start the mower, and sends it back if it is mowing. If it dries in time, mowing goes on. You can always start the mower yourself. Leave both fields empty to mow in any weather.",
+        "data": {
+          "rain_sensor": "Rain sensor",
+          "weather": "Weather",
+          "drying_time": "Drying time after rain"
+        },
+        "data_description": {
+          "rain_sensor": "A sensor that is on when it is wet, or one that measures the amount or intensity of rain.",
+          "weather": "Waits when the current weather is rain, hail or snow. The forecast is not used."
+        }
+      }
+    }
+  },
   "entity": {
     "sensor": {
       "state": {

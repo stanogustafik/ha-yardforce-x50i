@@ -14,6 +14,9 @@ const TEXTS = {
     already_mowing: "the mower was already mowing",
     mower_error: "skipped, the mower reported a problem",
     no_contact: "skipped, the mower could not be started within 5 minutes",
+    rain: "skipped because of rain",
+    raining: "It is raining. Scheduled mowing waits until the grass is dry.",
+    drying: "The grass is drying after rain. Scheduled mowing waits until",
     add: "Add time",
     remove: "Remove",
     copy: "Copy to all days",
@@ -43,6 +46,9 @@ const TEXTS = {
     already_mowing: "kosačka už kosila",
     mower_error: "vynechaný, kosačka hlásila problém",
     no_contact: "vynechaný, kosačku sa nepodarilo spustiť do 5 minút",
+    rain: "vynechaný pre dážď",
+    raining: "Prší. Kosenie podľa rozvrhu čaká, kým tráva uschne.",
+    drying: "Tráva po daždi schne. Kosenie podľa rozvrhu čaká do:",
     add: "Pridať čas",
     remove: "Odstrániť",
     copy: "Kopírovať na všetky dni",
@@ -74,6 +80,7 @@ const STYLE = `
   .switch { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-weight: 500; }
   .switch input { width: 22px; height: 22px; flex: none; accent-color: var(--primary-color); }
   .hint { color: var(--secondary-text-color); margin: 4px 0 0; line-height: 1.4; }
+  .rain { color: var(--primary-text-color); font-weight: 500; }
   .day { display: grid; grid-template-columns: 110px 1fr; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--divider-color); }
   .day:first-child { border-top: 0; padding-top: 0; }
   .day h3 { font-size: 15px; font-weight: 500; margin: 0; line-height: 40px; }
@@ -297,12 +304,16 @@ class ScheduleView extends HTMLElement {
       disabled: !this._editable,
       onchange: (event) => this._save(mower, { enabled: event.target.checked }),
     });
+    const rain = mower.raining
+      ? t.raining
+      : mower.dry_at && `${t.drying} ${this._when(mower.dry_at)}`;
     const next = mower.next_start ? this._when(mower.next_start) : t.nothing;
     return el(
       "div",
       { className: "card" },
       el("label", { className: "switch" }, t.enabled, toggle),
       el("p", { className: "hint" }, t.enabledHint),
+      mower.enabled && rain ? el("p", { className: "hint rain" }, rain) : null,
       mower.enabled ? el("p", { className: "hint" }, `${t.next}: ${next}`) : null,
       mower.last_time
         ? el(

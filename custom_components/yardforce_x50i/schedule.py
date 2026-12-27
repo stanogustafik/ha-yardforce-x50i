@@ -20,6 +20,7 @@ import voluptuous as vol
 from .const import DOMAIN, SIGNAL_SCHEDULES_CHANGED
 from .coordinator import MowerCoordinator
 from .mowap import Activity
+from .rain import RainWatch
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -31,6 +32,8 @@ STORAGE_VERSION = 1
 START_GRACE = timedelta(minutes=5)
 # After this time a missed return is dropped, so it cannot end a later manual run.
 DOCK_GRACE = timedelta(hours=1)
+# When less time than this is left after rain, the mower stays in the station.
+MIN_RUN = timedelta(minutes=15)
 
 
 def _time(value: Any) -> time:
@@ -82,6 +85,7 @@ class Outcome(StrEnum):
     ALREADY_MOWING = "already_mowing"
     MOWER_ERROR = "mower_error"
     NO_CONTACT = "no_contact"
+    RAIN = "rain"
 
 
 @dataclass(slots=True)
@@ -94,6 +98,7 @@ class ScheduleData:
     return_at: datetime | None = None
     last_time: datetime | None = None
     last_outcome: Outcome | None = None
+    last_rain: datetime | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """Convert to JSON types."""
@@ -103,6 +108,7 @@ class ScheduleData:
             "return_at": self.return_at and self.return_at.isoformat(),
             "last_time": self.last_time and self.last_time.isoformat(),
             "last_outcome": self.last_outcome,
+            "last_rain": self.last_rain and self.last_rain.isoformat(),
         }
 
     def days_as_list(self) -> list[list[dict[str, str]]]:
@@ -121,6 +127,7 @@ class ScheduleData:
             return_at=_datetime(stored["return_at"]),
             last_time=_datetime(stored["last_time"]),
             last_outcome=stored["last_outcome"] and Outcome(stored["last_outcome"]),
+            last_rain=_datetime(stored.get("last_rain")),
         )
 
 
@@ -134,11 +141,23 @@ class _DueStart:
     end: datetime
 
 
+@dataclass(slots=True)
+class _RainBreak:
+    """An interval that waits for dry grass."""
+
+    time: datetime
+    end: datetime
+    started: bool  # whether the mower was already out in this interval
+
+
 class MowingSchedule:
     """Starts the mower at the beginning of each interval and docks it at the end.
 
     Only a start time that passes while Home Assistant is running counts. After a
     restart in the middle of an interval nothing is started.
+
+    Rain postpones a start and brings a scheduled run home. Mowing begins or goes on
+    once it is dry, if that happens within the interval.
     """
 
     def __init__(self, hass: HomeAssistant, coordinator: MowerCoordinator) -> None:
@@ -147,17 +166,40 @@ class MowingSchedule:
         self._store = schedule_store(hass, coordinator.config_entry.entry_id)
         self._data = ScheduleData()
         self._due: _DueStart | None = None
+        self._rain = RainWatch(hass, coordinator.config_entry.options)
+        self._rain_break: _RainBreak | None = None
+        self._rain_ignored = False
         self._lock = asyncio.Lock()
 
     async def async_load(self) -> None:
         """Load the stored schedule."""
         if (stored := await self._store.async_load()) is not None:
             self._data = ScheduleData.from_dict(stored)
+            self._rain.last_rain = self._data.last_rain
 
     @callback
     def async_run(self) -> CALLBACK_TYPE:
         """Watch the time until the returned function is called."""
-        return async_track_time_change(self._hass, self.async_tick, second=0)
+        stop_ticks = async_track_time_change(self._hass, self.async_tick, second=0)
+        stop_rain = self._rain.async_run(self._rain_changed)
+
+        @callback
+        def stop() -> None:
+            stop_ticks()
+            stop_rain()
+
+        return stop
+
+    @callback
+    def _rain_changed(self) -> None:
+        self._data.last_rain = self._rain.last_rain
+        self._store.async_delay_save(self._data.as_dict, 10)
+        async_dispatcher_send(self._hass, SIGNAL_SCHEDULES_CHANGED)
+
+    @callback
+    def async_started_by_user(self) -> None:
+        """Somebody started the mower, so this rain no longer brings it home."""
+        self._rain_ignored = self._rain.wet
 
     @property
     def enabled(self) -> bool:
@@ -181,12 +223,15 @@ class MowingSchedule:
     def as_dict(self) -> dict[str, Any]:
         """Return the schedule and its status for the panel."""
         next_start = self.next_start
+        dry_at = self._rain.dry_at
         return {
             "enabled": self._data.enabled,
             "days": self._data.days_as_list(),
             "next_start": next_start and next_start.isoformat(),
             "last_time": self._data.last_time and self._data.last_time.isoformat(),
             "last_outcome": self._data.last_outcome,
+            "raining": self._rain.raining,
+            "dry_at": dry_at and dry_at.isoformat(),
         }
 
     async def async_set_enabled(self, enabled: bool) -> None:
@@ -194,12 +239,25 @@ class MowingSchedule:
         self._data.enabled = enabled
         if not enabled:
             self._due = None
+            self._rain_break = None
         await self._async_save()
 
     async def async_set_days(self, days: list[tuple[Interval, ...]]) -> None:
         """Replace the intervals."""
         self._data.days = days
         self._due = None
+        if self._rain_break:
+            now = dt_util.now()
+            self._rain_break.end = next(
+                (
+                    end
+                    for interval in days[now.weekday()]
+                    if _local(now.date(), interval.start)
+                    <= now
+                    < (end := _local(now.date(), interval.end))
+                ),
+                now,
+            )
         await self._async_save()
 
     async def _async_save(self) -> None:
@@ -222,6 +280,7 @@ class MowingSchedule:
             return
         async with self._lock:
             await self._async_return(now)
+            await self._async_follow_rain(now)
             await self._async_start(now)
 
     async def _async_return(self, now: datetime) -> None:
@@ -242,6 +301,44 @@ class MowingSchedule:
             return
         self._data.return_at = None
         await self._async_save()
+
+    async def _async_follow_rain(self, now: datetime) -> None:
+        """Interrupt mowing while it is wet and go on when it is dry."""
+        if self._rain.wet:
+            if due := self._due:
+                self._rain_break = _RainBreak(due.time, due.end, started=False)
+                self._due = None
+            elif (
+                self._data.enabled
+                and not self._rain_ignored
+                and (end := self._data.return_at)
+                and self._coordinator.last_update_success
+                and self._coordinator.data.activity is Activity.MOWING
+            ):
+                try:
+                    await self._coordinator.async_execute(
+                        self._coordinator.client.dock()
+                    )
+                except HomeAssistantError as err:
+                    _LOGGER.warning("Return because of rain failed: %s", err)
+                    return
+                if self._data.enabled:
+                    self._rain_break = _RainBreak(now, end, started=True)
+                self._data.return_at = None
+                await self._async_save()
+        else:
+            self._rain_ignored = False
+        if (rain_break := self._rain_break) is None:
+            return
+        if now + MIN_RUN > rain_break.end:
+            self._rain_break = None
+            if not rain_break.started:
+                self._data.last_time = rain_break.time
+                self._data.last_outcome = Outcome.RAIN
+                await self._async_save()
+        elif not self._rain.wet:
+            self._rain_break = None
+            self._due = _DueStart(now, rain_break.end)
 
     async def _async_start(self, now: datetime) -> None:
         if (due := self._due) is None:
