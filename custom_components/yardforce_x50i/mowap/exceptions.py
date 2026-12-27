@@ -17,5 +17,17 @@ class MowerTimeoutError(MowerError):
     """
 
 
+class MowerOfflineError(MowerError):
+    """The cloud reports that the mower is not connected to it. Nothing was sent."""
+
+
+class MowerAuthError(MowerError):
+    """The cloud refused the account."""
+
+
+class AccountLockedError(MowerAuthError):
+    """The cloud locked the account after too many wrong passwords."""
+
+
 class ForbiddenCommandError(MowerError):
     """The frame would reset the mower or start a firmware update."""

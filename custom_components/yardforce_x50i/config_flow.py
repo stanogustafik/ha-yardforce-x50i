@@ -2,51 +2,125 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+import logging
 from typing import Any
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
-from homeassistant.const import CONF_HOST, CONF_PORT
+from homeassistant.config_entries import (
+    SOURCE_REAUTH,
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+)
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import format_mac
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 import voluptuous as vol
 
-from .const import DOMAIN
+from .const import CONF_ALIAS, CONF_MAC, CONF_PASSWORD_HASH, DOMAIN
+from .coordinator import create_client, uses_cloud
 from .mowap import (
     DIRECT_HOST,
     DIRECT_PORT,
-    MowerClient,
+    AccountLockedError,
+    MowerAuthError,
     MowerConnectionError,
+    MowerOfflineError,
     MowerTimeoutError,
 )
+from .mowap.cloud import CloudAccount, sign_in
 
-SCHEMA = vol.Schema(
+_LOGGER = logging.getLogger(__name__)
+
+TITLE = "Yard Force X50i"
+
+LOCAL_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_HOST, default=DIRECT_HOST): cv.string,
         vol.Required(CONF_PORT, default=DIRECT_PORT): cv.port,
     }
 )
+CLOUD_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_USERNAME): TextSelector(
+            TextSelectorConfig(autocomplete="username")
+        ),
+        vol.Required(CONF_PASSWORD): TextSelector(
+            TextSelectorConfig(
+                type=TextSelectorType.PASSWORD, autocomplete="current-password"
+            )
+        ),
+    }
+)
 
 
 class MowerConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Asks for the mower's address and checks that it answers."""
+    """Asks how to reach the mower and checks that it answers."""
+
+    _username: str
+    _account: CloudAccount
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Add a mower."""
+        """Choose the kind of connection."""
+        return self.async_show_menu(step_id="user", menu_options=["cloud", "local"])
+
+    async def async_step_local(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Add a mower by its address."""
         errors: dict[str, str] = {}
         if user_input is not None:
             self._async_abort_entries_match(user_input)
             if not (errors := await self._check(user_input)):
                 self._abort_if_unique_id_configured(updates=user_input)
-                return self.async_create_entry(title="Yard Force X50i", data=user_input)
-        return self._form("user", user_input, errors)
+                return self.async_create_entry(title=TITLE, data=user_input)
+        return self._form("local", LOCAL_SCHEMA, user_input, errors)
+
+    async def async_step_cloud(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Sign in to the cloud."""
+        errors: dict[str, str] = {}
+        if user_input is not None and not (errors := await self._sign_in(user_input)):
+            if self._account.mowers:
+                return await self.async_step_mower()
+            errors = {"base": "no_mowers"}
+        return self._form("cloud", CLOUD_SCHEMA, user_input, errors)
+
+    async def async_step_mower(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose a mower of the account. A single one is chosen right away."""
+        mowers = {mac.hex(): name for mac, name in self._account.mowers.items()}
+        if user_input is None and len(mowers) == 1:
+            user_input = {CONF_MAC: next(iter(mowers))}
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            await self.async_set_unique_id(format_mac(user_input[CONF_MAC]))
+            self._abort_if_unique_id_configured()
+            data = self._cloud_data() | user_input
+            if not (errors := await self._check(data)):
+                return self.async_create_entry(title=TITLE, data=data)
+        schema = vol.Schema(
+            {vol.Required(CONF_MAC, default=next(iter(mowers))): vol.In(mowers)}
+        )
+        return self._form("mower", schema, user_input, errors)
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Change the address of a mower."""
+        """Change the address of a mower or the cloud account."""
         entry = self._get_reconfigure_entry()
+        if uses_cloud(entry):
+            return await self.async_step_account()
         errors: dict[str, str] = {}
         if user_input is not None and not (errors := await self._check(user_input)):
             if entry.unique_id and self.unique_id:
@@ -54,27 +128,93 @@ class MowerConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_update_reload_and_abort(
                 entry, unique_id=self.unique_id or entry.unique_id, data=user_input
             )
-        return self._form("reconfigure", user_input or dict(entry.data), errors)
+        return self._form(
+            "reconfigure", LOCAL_SCHEMA, user_input or dict(entry.data), errors
+        )
+
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        """The cloud refused the account."""
+        return await self.async_step_account()
+
+    async def async_step_account(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Replace the cloud account of a mower."""
+        entry: ConfigEntry = (
+            self._get_reauth_entry()
+            if self.source == SOURCE_REAUTH
+            else self._get_reconfigure_entry()
+        )
+        errors: dict[str, str] = {}
+        if user_input is not None and not (errors := await self._sign_in(user_input)):
+            if bytes.fromhex(entry.data[CONF_MAC]) in self._account.mowers:
+                return self.async_update_reload_and_abort(
+                    entry, data_updates=self._cloud_data(), reason="account_updated"
+                )
+            errors = {"base": "mower_not_in_account"}
+        return self._form(
+            "account",
+            CLOUD_SCHEMA,
+            user_input or {CONF_USERNAME: entry.data[CONF_USERNAME]},
+            errors,
+        )
 
     def _form(
-        self, step_id: str, values: dict[str, Any] | None, errors: dict[str, str]
+        self,
+        step_id: str,
+        schema: vol.Schema,
+        values: dict[str, Any] | None,
+        errors: dict[str, str],
     ) -> ConfigFlowResult:
         return self.async_show_form(
             step_id=step_id,
-            data_schema=self.add_suggested_values_to_schema(SCHEMA, values),
+            data_schema=self.add_suggested_values_to_schema(schema, values),
             errors=errors,
         )
 
-    async def _check(self, user_input: dict[str, Any]) -> dict[str, str]:
+    def _cloud_data(self) -> dict[str, str]:
+        """The account without the password itself."""
+        return {
+            CONF_USERNAME: self._username,
+            CONF_ALIAS: self._account.alias,
+            CONF_PASSWORD_HASH: self._account.password_hash,
+        }
+
+    async def _sign_in(self, user_input: dict[str, Any]) -> dict[str, str]:
+        self._username = user_input[CONF_USERNAME].strip()
+        try:
+            self._account = await sign_in(
+                async_get_clientsession(self.hass),
+                self._username,
+                user_input[CONF_PASSWORD],
+            )
+        except AccountLockedError:
+            return {"base": "account_locked"}
+        except MowerAuthError:
+            return {"base": "invalid_auth"}
+        except MowerConnectionError:
+            _LOGGER.warning("Signing in to the MOWAP cloud failed", exc_info=True)
+            return {"base": "cloud_unreachable"}
+        return {}
+
+    async def _check(self, data: dict[str, Any]) -> dict[str, str]:
         """Read from the mower. Sets the unique ID if the mower reports its MAC."""
-        client = MowerClient(user_input[CONF_HOST], user_input[CONF_PORT])
+        client = create_client(data)
+        cloud = CONF_ALIAS in data
         try:
             async with client:
                 await client.update()
-        except MowerConnectionError:
-            return {"base": "cannot_connect"}
+        except MowerAuthError:
+            return {"base": "cloud_refused"}
+        except MowerOfflineError:
+            return {"base": "mower_offline"}
+        except MowerConnectionError as err:
+            _LOGGER.debug("Check failed: %s", err)
+            return {"base": "cloud_unreachable" if cloud else "cannot_connect"}
         except MowerTimeoutError:
-            return {"base": "no_reply"}
-        if client.mac:
+            return {"base": "cloud_no_reply" if cloud else "no_reply"}
+        if client.mac and not cloud:
             await self.async_set_unique_id(format_mac(client.mac.hex()))
         return {}

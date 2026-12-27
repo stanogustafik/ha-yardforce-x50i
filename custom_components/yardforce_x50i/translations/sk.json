@@ -3,6 +3,29 @@
     "step": {
       "user": {
         "title": "Yard Force X50i",
+        "description": "Ako sa má Home Assistant spojiť s kosačkou?",
+        "menu_options": {
+          "cloud": "Cez cloud MOWAP",
+          "local": "Priamo, podľa adresy"
+        }
+      },
+      "cloud": {
+        "title": "Účet MOWAP",
+        "description": "Prihláste sa e-mailom alebo telefónnym číslom a heslom k účtu MOWAP. Prihlásenie môže odhlásiť aplikáciu MOWAP v telefóne. Ak chcete používať oboje, zdieľajte kosačku v aplikácii s druhým účtom a tu zadajte ten.\n\nCloud výrobcu spojenie nešifruje, preto použite heslo, ktoré nemáte nikde inde. Home Assistant ukladá iba jeho odtlačok (hash).",
+        "data": {
+          "username": "E-mail alebo telefónne číslo",
+          "password": "Heslo"
+        }
+      },
+      "mower": {
+        "title": "Výber kosačky",
+        "description": "Kosačka musí byť zapnutá a pripojená k WiFi.",
+        "data": {
+          "mac": "Kosačka"
+        }
+      },
+      "local": {
+        "title": "Yard Force X50i",
         "description": "Zadajte adresu kosačky. Predvolenú ponechajte, ak je Home Assistant pripojený na hotspot kosačky, inak použite jej IP adresu vo vašej sieti.",
         "data": {
           "host": "Adresa",
@@ -22,16 +45,33 @@
         "data_description": {
           "host": "IP adresa alebo názov kosačky v sieti."
         }
+      },
+      "account": {
+        "title": "Účet MOWAP",
+        "description": "Prihláste sa znova. Prihlásenie môže odhlásiť aplikáciu MOWAP v telefóne.",
+        "data": {
+          "username": "E-mail alebo telefónne číslo",
+          "password": "Heslo"
+        }
       }
     },
     "error": {
       "cannot_connect": "Ku kosačke sa nedá pripojiť. Skontrolujte adresu a či je kosačka zapnutá a v dosahu WiFi.",
-      "no_reply": "Spojenie funguje, ale kosačka neodpovedala. Skontrolujte, či je to jej adresa, a zatvorte aplikáciu MOWAP."
+      "no_reply": "Spojenie funguje, ale kosačka neodpovedala. Skontrolujte, či je to jej adresa, a zatvorte aplikáciu MOWAP.",
+      "invalid_auth": "Nesprávne meno alebo heslo.",
+      "account_locked": "Cloud účet zablokoval po viacerých nesprávnych heslách. Skúste to znova o 3 hodiny.",
+      "cloud_unreachable": "Cloud MOWAP je nedostupný alebo odpovedal nečakane. Podrobnosti sú v logu Home Assistanta.",
+      "cloud_refused": "Prihlásenie prešlo, ale cloud odmietol spojenie s kosačkou.",
+      "cloud_no_reply": "Cloud je pripojený, ale kosačka neodpovedala. Skontrolujte, či funguje v aplikácii MOWAP.",
+      "mower_offline": "Cloud hlási, že kosačka je offline. Zapnite ju a skontrolujte jej WiFi.",
+      "no_mowers": "Tento účet nemá žiadnu kosačku. Najprv ju pridajte alebo zdieľajte v aplikácii MOWAP.",
+      "mower_not_in_account": "Tento účet túto kosačku nemá."
     },
     "abort": {
       "already_configured": "Táto kosačka je už pridaná.",
       "another_mower": "Na tejto adrese odpovedá iná kosačka.",
-      "reconfigure_successful": "Adresa bola zmenená."
+      "reconfigure_successful": "Adresa bola zmenená.",
+      "account_updated": "Účet bol aktualizovaný."
     }
   },
   "entity": {

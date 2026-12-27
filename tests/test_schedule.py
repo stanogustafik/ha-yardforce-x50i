@@ -49,6 +49,8 @@ async def clock(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> Clock:
     await hass.config.async_set_time_zone("Europe/Bratislava")
     clock = Clock(local("08:58"))
     monkeypatch.setattr(dt_util, "now", lambda time_zone=None: clock.now)
+    # A real minute starting during a test would bring in the real date.
+    monkeypatch.setattr(MowingSchedule, "async_run", lambda self: lambda: None)
     return clock
 
 

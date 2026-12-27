@@ -14,6 +14,7 @@ from .const import (
     FORBIDDEN_OPCODES,
     GROUPS_WITH_MAC,
     HEADER,
+    HEARTBEAT_CLOUD,
     HEARTBEAT_DIRECT,
     MAC_LENGTH,
     Command,
@@ -62,6 +63,7 @@ def encode_command(
 
 
 HEARTBEAT = encode_frame(Group.LINK, HEARTBEAT_DIRECT)
+CLOUD_HEARTBEAT = encode_frame(Group.LINK, HEARTBEAT_CLOUD)
 
 
 class FrameDecoder:

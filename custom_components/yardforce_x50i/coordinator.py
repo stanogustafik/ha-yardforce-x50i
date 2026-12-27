@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Mapping
 from dataclasses import dataclass
 import logging
 from typing import TYPE_CHECKING, Any
@@ -10,11 +10,27 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN, UPDATE_INTERVAL
-from .mowap import Command, MowerClient, MowerData, MowerError, MowerTimeoutError
+from .const import (
+    CLOUD_UPDATE_INTERVAL,
+    CONF_ALIAS,
+    CONF_MAC,
+    CONF_PASSWORD_HASH,
+    DOMAIN,
+    UPDATE_INTERVAL,
+)
+from .mowap import (
+    Command,
+    MowerAuthError,
+    MowerClient,
+    MowerData,
+    MowerError,
+    MowerOfflineError,
+    MowerTimeoutError,
+)
+from .mowap.cloud import CloudMowerClient
 
 if TYPE_CHECKING:
     from .schedule import MowingSchedule
@@ -32,6 +48,20 @@ class MowerRuntimeData:
     schedule: MowingSchedule
 
 
+def uses_cloud(entry: ConfigEntry) -> bool:
+    """Whether the mower is reached through the MOWAP cloud."""
+    return CONF_ALIAS in entry.data
+
+
+def create_client(data: Mapping[str, Any]) -> MowerClient:
+    """Create the client for the data of a config entry."""
+    if CONF_ALIAS in data:
+        return CloudMowerClient(
+            data[CONF_ALIAS], data[CONF_PASSWORD_HASH], bytes.fromhex(data[CONF_MAC])
+        )
+    return MowerClient(data[CONF_HOST], data[CONF_PORT])
+
+
 class MowerCoordinator(DataUpdateCoordinator[MowerData]):
     """Polls the mower, passes on what it reports by itself and reconnects."""
 
@@ -43,9 +73,11 @@ class MowerCoordinator(DataUpdateCoordinator[MowerData]):
             _LOGGER,
             config_entry=entry,
             name=entry.title,
-            update_interval=UPDATE_INTERVAL,
+            update_interval=(
+                CLOUD_UPDATE_INTERVAL if uses_cloud(entry) else UPDATE_INTERVAL
+            ),
         )
-        self.client = MowerClient(entry.data[CONF_HOST], entry.data[CONF_PORT])
+        self.client = create_client(entry.data)
         entry.async_on_unload(self.client.add_listener(self._handle_push))
         entry.async_on_unload(self.client.close)
         entry.async_on_unload(
@@ -58,6 +90,10 @@ class MowerCoordinator(DataUpdateCoordinator[MowerData]):
             if self.client.data.firmware is None:
                 await self._read_firmware()
             return await self.client.update()
+        except MowerAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+        except MowerOfflineError as err:
+            raise UpdateFailed(str(err)) from err
         except MowerError as err:
             # A mower that stopped answering gets a fresh connection next time.
             await self.client.close()
@@ -72,7 +108,12 @@ class MowerCoordinator(DataUpdateCoordinator[MowerData]):
 
     @callback
     def _handle_push(self) -> None:
-        if self.client.connected:
+        if self.client.online is False:
+            if self.last_update_success:
+                self.async_set_update_error(UpdateFailed("The mower is offline"))
+        elif self.client.online and not self.last_update_success:
+            self.hass.async_create_task(self.async_request_refresh())
+        elif self.client.connected:
             # Not async_set_updated_data, which would postpone the next poll.
             self.async_update_listeners()
         elif self.last_update_success:
