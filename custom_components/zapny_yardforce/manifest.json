@@ -1,5 +1,5 @@
 {
-  "domain": "yardforce_x50i",
+  "domain": "zapny_yardforce",
   "name": "Zapny Yardforce",
   "codeowners": ["@stanogustafik"],
   "config_flow": true,
@@ -8,7 +8,7 @@
   "integration_type": "device",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/zapny-ha/zapny-yardforce/issues",
-  "loggers": ["custom_components.yardforce_x50i"],
+  "loggers": ["custom_components.zapny_yardforce"],
   "requirements": [],
-  "version": "0.8.0"
+  "version": "0.9.0"
 }

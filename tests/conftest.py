@@ -7,8 +7,8 @@ from homeassistant.core import HomeAssistant
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.yardforce_x50i.const import CONF_MODEL, DOMAIN
-from custom_components.yardforce_x50i.mowap import client
+from custom_components.zapny_yardforce.const import CONF_MODEL, DOMAIN
+from custom_components.zapny_yardforce.mowap import client
 
 from .simulator import SimulatedMower
 

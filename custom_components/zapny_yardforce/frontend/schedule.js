@@ -1,6 +1,6 @@
 // Mowing schedule as a sidebar panel and a dashboard card. Plain web components, no build.
 
-const DOMAIN = "yardforce_x50i";
+const DOMAIN = "zapny_yardforce";
 const DOCUMENTATION = "https://github.com/zapny-ha/zapny-yardforce";
 
 const TEXTS = {
@@ -144,7 +144,7 @@ const STYLE = `
     --zapny-text-2: var(--secondary-text-color);
     display: block; container-type: inline-size; color: var(--zapny-text); font-size: 14px; font-variant-numeric: tabular-nums;
   }
-  :host(yardforce-x50i-panel) { min-height: 100%; background: var(--primary-background-color); }
+  :host(zapny-yardforce-panel) { min-height: 100%; background: var(--primary-background-color); }
   header { display: flex; align-items: center; height: var(--header-height, 56px); padding: 0 12px; background: var(--app-header-background-color, var(--primary-color)); color: var(--app-header-text-color, #fff); font-size: 20px; position: sticky; top: 0; z-index: 1; }
   header h1 { font: inherit; margin: 0 0 0 12px; }
   main { max-width: 720px; margin: 0 auto; padding: 16px 16px 96px; }
@@ -901,13 +901,13 @@ function nextInterval(previous) {
 // Home Assistant replaces the element registry while it starts. What was defined earlier
 // is lost, and this file may load first.
 await customElements.whenDefined("home-assistant");
-customElements.define("yardforce-x50i-panel", SchedulePanel);
-customElements.define("yardforce-x50i-schedule-card", ScheduleCard);
+customElements.define("zapny-yardforce-panel", SchedulePanel);
+customElements.define("zapny-yardforce-schedule-card", ScheduleCard);
 
 const texts = () => TEXTS[document.documentElement.lang] ?? TEXTS.en;
 window.customCards = window.customCards || [];
 window.customCards.push({
-  type: "yardforce-x50i-schedule-card",
+  type: "zapny-yardforce-schedule-card",
   preview: true,
   name: "Zapny Yardforce Schedule Card",
   get description() {

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="custom_components/yardforce_x50i/brand/icon@2x.png" width="128" alt="Zapny Yardforce">
+  <img src="custom_components/zapny_yardforce/brand/icon@2x.png" width="128" alt="Zapny Yardforce">
 </p>
 
 <h1 align="center">Zapny Yardforce</h1>
@@ -80,8 +80,17 @@ python tools/probe.py               # connected to the mower's hotspot
 3. Go to **Settings > Devices & services > Add integration**, choose **Zapny Yardforce**,
    pick the connection and then the model.
 
-Updating from an older version changes the name and the look. The mower, its schedule and
-all entity IDs stay.
+**Updating from 0.8.0 or older:** the integration has a new internal name, `zapny_yardforce`,
+since 0.9.0. Home Assistant treats it as a new integration, so the mower has to be added
+again and the schedule set again.
+
+1. Write down the times of the schedule and the integration's options.
+2. In **Settings > Devices & services**, delete the mower's old entry.
+3. Update the integration in HACS and restart Home Assistant.
+4. Add **Zapny Yardforce** again, as in step 3 above, then set the options and the schedule.
+5. Check the entity IDs in your cards and automations. If you use the schedule card, change
+   its `type` to `custom:zapny-yardforce-schedule-card`.
+6. If the folder `custom_components/yardforce_x50i` is still there, delete it.
 
 Requires Home Assistant 2026.2 or newer. The integration icon is shown from 2026.3.
 
@@ -172,14 +181,14 @@ uv run ruff check .
 
 The tests run the integration in Home Assistant against a simulated mower. They check it
 against the analysis, not against real hardware. The protocol library in
-`custom_components/yardforce_x50i/mowap` does not depend on Home Assistant.
+`custom_components/zapny_yardforce/mowap` does not depend on Home Assistant.
 
-The images in `custom_components/yardforce_x50i/brand` are rendered from the SVG files in
+The images in `custom_components/zapny_yardforce/brand` are rendered from the SVG files in
 `assets`. They belong to the Zapny brand and are not official Yard Force artwork.
 
 Parts are adapted from [cloudhawk-mower](https://github.com/nathanmarlor/cloudhawk-mower)
 (MIT), see
-[THIRD_PARTY_NOTICES.md](custom_components/yardforce_x50i/THIRD_PARTY_NOTICES.md).
+[THIRD_PARTY_NOTICES.md](custom_components/zapny_yardforce/THIRD_PARTY_NOTICES.md).
 
 ---
 

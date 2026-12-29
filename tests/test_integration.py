@@ -18,8 +18,8 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from custom_components.yardforce_x50i.const import DOMAIN
-from custom_components.yardforce_x50i.mowap import ErrorCode, StateCode
+from custom_components.zapny_yardforce.const import DOMAIN
+from custom_components.zapny_yardforce.mowap import ErrorCode, StateCode
 
 from .conftest import address, choose_model, value, wait_until
 from .simulator import SimulatedMower

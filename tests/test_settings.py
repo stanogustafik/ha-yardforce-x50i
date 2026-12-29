@@ -10,7 +10,7 @@ from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.yardforce_x50i.coordinator import MowerCoordinator
+from custom_components.zapny_yardforce.coordinator import MowerCoordinator
 
 from .conftest import address, value, wait_until
 from .simulator import SimulatedMower
@@ -130,7 +130,7 @@ async def test_missing_setting_has_no_entity(
 ) -> None:
     mower.silent_commands = {0x54, 0x56}
     config_entry = MockConfigEntry(
-        domain="yardforce_x50i", title="Yard Force X50i", data=address(mower)
+        domain="zapny_yardforce", title="Yard Force X50i", data=address(mower)
     )
     config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(config_entry.entry_id)
