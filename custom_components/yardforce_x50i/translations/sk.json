@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Zapny Mower",
+        "title": "Zapny Yardforce",
         "description": "Ako sa má Home Assistant spojiť s kosačkou?",
         "menu_options": {
           "cloud": "Cez cloud MOWAP",
@@ -25,7 +25,7 @@
         }
       },
       "local": {
-        "title": "Zapny Mower",
+        "title": "Zapny Yardforce",
         "description": "Zadajte adresu kosačky. Predvolenú ponechajte, ak je Home Assistant pripojený na hotspot kosačky, inak použite jej IP adresu vo vašej sieti.",
         "data": {
           "host": "Adresa",
@@ -37,13 +37,13 @@
       },
       "model": {
         "title": "Model kosačky",
-        "description": "Podľa modelu sa kosačka pomenuje a karta Zapny Mower Card ju nakreslí. Neskôr sa dá zmeniť v nastaveniach.\n\nTáto integrácia bola skúšaná iba s X50i. Ostatné modely tiež používajú aplikáciu MOWAP, no ich ovládanie nie je overené.",
+        "description": "Podľa modelu sa kosačka pomenuje a karta Zapny Yardforce Mower Card ju nakreslí. Neskôr sa dá zmeniť v nastaveniach.\n\nTáto integrácia bola skúšaná iba s X50i. Ostatné modely tiež používajú aplikáciu MOWAP, no ich ovládanie nie je overené.",
         "data": {
           "model": "Model"
         }
       },
       "reconfigure": {
-        "title": "Zapny Mower",
+        "title": "Zapny Yardforce",
         "description": "Zadajte novú adresu kosačky.",
         "data": {
           "host": "Adresa",
@@ -93,7 +93,7 @@
           "drying_time": "Čas schnutia po daždi"
         },
         "data_description": {
-          "model": "Túto kosačku kreslí karta Zapny Mower Card.",
+          "model": "Túto kosačku kreslí karta Zapny Yardforce Mower Card.",
           "rain_sensor": "Senzor, ktorý je zapnutý, keď je mokro, alebo senzor množstva či intenzity zrážok.",
           "weather": "Čaká, keď je aktuálne počasie dážď, krúpy alebo sneh. Predpoveď sa nepoužíva."
         }

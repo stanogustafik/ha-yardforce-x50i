@@ -909,7 +909,7 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: "yardforce-x50i-schedule-card",
   preview: true,
-  name: "Zapny Mower Schedule Card",
+  name: "Zapny Yardforce Schedule Card",
   get description() {
     return texts().cardDescription;
   },

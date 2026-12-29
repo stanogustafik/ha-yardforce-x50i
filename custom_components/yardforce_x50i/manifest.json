@@ -1,6 +1,6 @@
 {
   "domain": "yardforce_x50i",
-  "name": "Zapny Mower",
+  "name": "Zapny Yardforce",
   "codeowners": ["@stanogustafik"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
