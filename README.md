@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="custom_components/yardforce_x50i/brand/dark_logo@2x.png">
-    <img src="custom_components/yardforce_x50i/brand/logo@2x.png" width="494" alt="Zapny Yardforce">
-  </picture>
+  <img src="custom_components/yardforce_x50i/brand/icon@2x.png" width="128" alt="Zapny Yardforce">
 </p>
 
 <h1 align="center">Zapny Yardforce</h1>
