@@ -1,0 +1,88 @@
+{
+  "entity": {
+    "sensor": {
+      "state": {
+        "default": "mdi:robot-mower",
+        "state": {
+          "cutting": "mdi:grass",
+          "running": "mdi:robot-mower",
+          "returning_home": "mdi:home-import-outline",
+          "charging": "mdi:battery-charging",
+          "low_battery": "mdi:battery-alert",
+          "standby": "mdi:sleep",
+          "waiting": "mdi:timer-sand",
+          "spare_time": "mdi:calendar-clock",
+          "outside_boundary": "mdi:alert-circle-outline",
+          "no_signal": "mdi:alert-circle-outline",
+          "lifted": "mdi:alert-circle-outline",
+          "slope": "mdi:alert-circle-outline",
+          "pit": "mdi:alert-circle-outline",
+          "close_cover": "mdi:alert-circle-outline",
+          "trapped": "mdi:alert-circle-outline",
+          "manual_operation": "mdi:alert-circle-outline",
+          "turned_over": "mdi:alert-circle-outline",
+          "m1_brake": "mdi:alert-circle-outline",
+          "m2_brake": "mdi:alert-circle-outline"
+        }
+      },
+      "last_fault": {
+        "default": "mdi:alert-circle-outline",
+        "state": {
+          "none": "mdi:check-circle-outline"
+        }
+      },
+      "next_start": {
+        "default": "mdi:calendar-clock"
+      },
+      "rain": {
+        "default": "mdi:weather-cloudy-alert",
+        "state": {
+          "dry": "mdi:weather-sunny",
+          "raining": "mdi:weather-pouring",
+          "drying": "mdi:water-percent"
+        }
+      }
+    },
+    "switch": {
+      "schedule": {
+        "default": "mdi:calendar-clock",
+        "state": {
+          "off": "mdi:calendar-remove"
+        }
+      },
+      "skip_next": {
+        "default": "mdi:debug-step-over"
+      },
+      "ultrasonic": {
+        "default": "mdi:signal-distance-variant"
+      },
+      "edge_cut": {
+        "default": "mdi:border-outside"
+      },
+      "rain_sensor": {
+        "default": "mdi:weather-rainy"
+      }
+    },
+    "number": {
+      "edge_width": {
+        "default": "mdi:arrow-collapse-horizontal"
+      },
+      "ultrasonic_distance": {
+        "default": "mdi:arrow-expand-horizontal"
+      },
+      "rain_delay": {
+        "default": "mdi:timer-sand"
+      }
+    },
+    "button": {
+      "set_clock": {
+        "default": "mdi:clock-check-outline"
+      }
+    },
+    "select": {
+      "boundary_signal": {
+        "default": "mdi:access-point"
+      }
+    }
+  }
+}

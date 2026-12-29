@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Yardforce",
+        "title": "Zapny Mower",
         "description": "Ako sa má Home Assistant spojiť s kosačkou?",
         "menu_options": {
           "cloud": "Cez cloud MOWAP",
@@ -25,7 +25,7 @@
         }
       },
       "local": {
-        "title": "Yardforce",
+        "title": "Zapny Mower",
         "description": "Zadajte adresu kosačky. Predvolenú ponechajte, ak je Home Assistant pripojený na hotspot kosačky, inak použite jej IP adresu vo vašej sieti.",
         "data": {
           "host": "Adresa",
@@ -37,13 +37,13 @@
       },
       "model": {
         "title": "Model kosačky",
-        "description": "Podľa modelu sa kosačka pomenuje a karta Yardforce ju nakreslí. Neskôr sa dá zmeniť v nastaveniach.\n\nTáto integrácia bola skúšaná iba s X50i. Ostatné modely tiež používajú aplikáciu MOWAP, no ich ovládanie nie je overené.",
+        "description": "Podľa modelu sa kosačka pomenuje a karta Zapny Mower Card ju nakreslí. Neskôr sa dá zmeniť v nastaveniach.\n\nTáto integrácia bola skúšaná iba s X50i. Ostatné modely tiež používajú aplikáciu MOWAP, no ich ovládanie nie je overené.",
         "data": {
           "model": "Model"
         }
       },
       "reconfigure": {
-        "title": "Yardforce",
+        "title": "Zapny Mower",
         "description": "Zadajte novú adresu kosačky.",
         "data": {
           "host": "Adresa",
@@ -85,7 +85,7 @@
     "step": {
       "init": {
         "title": "Kosačka a dážď",
-        "description": "Kým prší a kým tráva neuschne, rozvrh v Home Assistante kosačku nespustí, a ak práve kosí, pošle ju späť. Ak uschne včas, kosenie pokračuje. Ručne sa dá kosačka spustiť kedykoľvek. Ak má kosiť za každého počasia, nechaj obe polia prázdne.",
+        "description": "Kým prší a kým tráva neuschne, rozvrh v Home Assistante kosačku nespustí, a ak práve kosí, pošle ju späť. Ak uschne včas, kosenie pokračuje. Ručne sa dá kosačka spustiť kedykoľvek. Ak má kosiť za každého počasia, nechajte obe polia prázdne.",
         "data": {
           "model": "Model",
           "rain_sensor": "Dažďový senzor",
@@ -93,7 +93,7 @@
           "drying_time": "Čas schnutia po daždi"
         },
         "data_description": {
-          "model": "Túto kosačku kreslí karta Yardforce.",
+          "model": "Túto kosačku kreslí karta Zapny Mower Card.",
           "rain_sensor": "Senzor, ktorý je zapnutý, keď je mokro, alebo senzor množstva či intenzity zrážok.",
           "weather": "Čaká, keď je aktuálne počasie dážď, krúpy alebo sneh. Predpoveď sa nepoužíva."
         }

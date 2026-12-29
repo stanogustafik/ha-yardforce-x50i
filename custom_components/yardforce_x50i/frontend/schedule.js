@@ -1,6 +1,7 @@
 // Mowing schedule as a sidebar panel and a dashboard card. Plain web components, no build.
 
 const DOMAIN = "yardforce_x50i";
+const DOCUMENTATION = "https://github.com/zapny-ha/zapny-yardforce";
 
 const TEXTS = {
   en: {
@@ -53,7 +54,10 @@ const TEXTS = {
     invalid: "Every time must end after it starts.",
     failed: "Saving failed",
     loadFailed: "The schedule could not be loaded",
-    noMower: "No mower is connected.",
+    loading: "Loading the schedule",
+    noMower:
+      "No mower is connected. Add one in Settings, Devices & services, or check that it is loaded there.",
+    help: "Documentation",
     cardDescription: "Shows and edits when Home Assistant starts the mower.",
     ownTitle: "The mower has its own schedule too",
     ownText:
@@ -109,11 +113,14 @@ const TEXTS = {
     invalid: "Každý čas musí končiť neskôr, ako začína.",
     failed: "Uloženie zlyhalo",
     loadFailed: "Rozvrh sa nepodarilo načítať",
-    noMower: "Nie je pripojená žiadna kosačka.",
+    loading: "Načítava sa rozvrh",
+    noMower:
+      "Nie je pripojená žiadna kosačka. Pridajte ju v časti Nastavenia, Zariadenia a služby, alebo tam skontrolujte, či je načítaná.",
+    help: "Dokumentácia",
     cardDescription: "Zobrazí a upraví, kedy Home Assistant spustí kosačku.",
     ownTitle: "Aj kosačka má uložený vlastný rozvrh",
     ownText:
-      "Môže ju spustiť aj v inom čase než Home Assistant. Ak má kosenie riadiť iba Home Assistant, vypni v aplikácii MOWAP všetky dni kosenia.",
+      "Môže ju spustiť aj v inom čase než Home Assistant. Ak má kosenie riadiť iba Home Assistant, vypnite v aplikácii MOWAP všetky dni kosenia.",
   },
 };
 
@@ -123,67 +130,85 @@ const RAIN_ICONS = {
   drying: "mdi:water-percent",
 };
 
+// The colors come from the Home Assistant theme, Zapny adds the accent. Amber and teal are
+// too light for text on a light background, so they are only used as fills and outlines.
 const STYLE = `
-  :host { display: block; container-type: inline-size; color: var(--primary-text-color); }
+  :host {
+    --zapny-accent: var(--zapny-theme-accent, #ffb400);
+    --zapny-on-accent: #0f1b2d; /* navy, readable on amber */
+    --zapny-radius: var(--ha-card-border-radius, 12px);
+    --zapny-radius-s: 8px;
+    --zapny-surface: var(--secondary-background-color);
+    --zapny-border: var(--divider-color);
+    --zapny-text: var(--primary-text-color);
+    --zapny-text-2: var(--secondary-text-color);
+    display: block; container-type: inline-size; color: var(--zapny-text); font-size: 14px; font-variant-numeric: tabular-nums;
+  }
   :host(yardforce-x50i-panel) { min-height: 100%; background: var(--primary-background-color); }
   header { display: flex; align-items: center; height: var(--header-height, 56px); padding: 0 12px; background: var(--app-header-background-color, var(--primary-color)); color: var(--app-header-text-color, #fff); font-size: 20px; position: sticky; top: 0; z-index: 1; }
   header h1 { font: inherit; margin: 0 0 0 12px; }
   main { max-width: 720px; margin: 0 auto; padding: 16px 16px 96px; }
   h2 { font-size: 18px; font-weight: 500; margin: 8px 0; }
-  .card { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .card { background: var(--card-background-color, #fff); border: 1px solid var(--zapny-border); border-radius: var(--zapny-radius); padding: 16px; margin-bottom: 16px; }
   .switch { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-weight: 500; }
-  .hint { color: var(--secondary-text-color); margin: 4px 0 0; line-height: 1.4; }
-  .news { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; line-height: 1.4; }
+  .hint { color: var(--zapny-text-2); margin: 4px 0 0; line-height: 1.4; }
+  .news { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-top: 8px; line-height: 1.4; }
   .news strong { display: block; font-weight: 500; }
-  .news span { color: var(--secondary-text-color); }
-  .news button { flex: none; margin-right: -10px; }
+  .news span { color: var(--zapny-text-2); }
+  .news button { flex: none; }
   .rain { display: flex; gap: 8px; margin: 4px 0; line-height: 1.4; }
-  .rain ha-icon { flex: none; --mdc-icon-size: 20px; color: var(--secondary-text-color); }
+  .rain ha-icon { flex: none; --mdc-icon-size: 20px; color: var(--zapny-text-2); }
   .rain strong { font-weight: 500; margin-right: 8px; }
-  .rain span { display: inline-block; margin-right: 8px; color: var(--secondary-text-color); }
+  .rain span { display: inline-block; margin-right: 8px; color: var(--zapny-text-2); }
   .rain span.missing { color: var(--error-color); }
   .title { display: flex; align-items: center; justify-content: space-between; padding: 12px 0 4px; }
   .title h2 { font-size: var(--ha-card-header-font-size, 20px); font-weight: 400; margin: 0; }
-  input[role="switch"] { appearance: none; flex: none; width: 40px; height: 22px; margin: 0; border-radius: 11px; background: var(--disabled-color, #888); cursor: pointer; position: relative; transition: background 0.15s; }
-  input[role="switch"]::before { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left 0.15s; }
-  input[role="switch"]:checked { background: var(--primary-color); }
-  input[role="switch"]:checked::before { left: 21px; }
+  input[role="switch"] { appearance: none; flex: none; width: 44px; height: 24px; margin: 0; border-radius: 12px; background: var(--zapny-text-2); cursor: pointer; position: relative; transition: background 0.2s ease-out; }
+  input[role="switch"]::before { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.2s ease-out; }
+  input[role="switch"]::after { content: ""; position: absolute; inset: -10px 0; } /* 44 px to touch */
+  input[role="switch"]:checked { background: var(--zapny-accent); }
+  input[role="switch"]:checked::before { background: var(--zapny-on-accent); transform: translateX(20px); }
   input[role="switch"]:disabled { opacity: 0.5; cursor: default; }
   .week { margin-top: 8px; }
-  .bar { display: grid; grid-template-columns: 28px 1fr; align-items: center; width: 100%; min-height: 24px; padding: 0 4px; font-size: 13px; color: var(--primary-text-color); text-align: left; }
-  .bar.open { background: var(--secondary-background-color); font-weight: 700; }
-  .track { position: relative; height: 12px; border-radius: 6px; overflow: hidden; background: var(--divider-color); }
-  .track i { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 6px; background: var(--primary-color); }
-  .track i.skipped { background: repeating-linear-gradient(135deg, var(--primary-color) 0 3px, transparent 3px 7px); }
-  .off .track i { background: var(--secondary-text-color); opacity: 0.6; }
-  .axis { display: flex; justify-content: space-between; padding: 0 4px 0 32px; font-size: 11px; color: var(--secondary-text-color); }
-  .editor { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 8px; }
+  .bar { display: grid; grid-template-columns: 28px 1fr; align-items: center; width: 100%; min-height: 24px; padding: 0 4px; font-size: 13px; background: none; text-align: left; }
+  .bar.open { background: var(--zapny-surface); font-weight: 700; }
+  .track { position: relative; height: 12px; border-radius: 6px; overflow: hidden; background: var(--zapny-border); }
+  .track i { position: absolute; top: 0; bottom: 0; min-width: 3px; box-sizing: border-box; border: 1px solid var(--zapny-text); border-radius: 6px; background: var(--zapny-accent); }
+  .track i.skipped { background: repeating-linear-gradient(135deg, var(--zapny-accent) 0 3px, transparent 3px 7px); }
+  .off .track i { border-color: transparent; background: var(--zapny-text-2); opacity: 0.6; }
+  .axis { display: flex; justify-content: space-between; padding: 0 4px 0 32px; font-size: 12px; color: var(--zapny-text-2); }
+  .editor { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
   .editor .head { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; }
-  .editor .head button { margin-right: -10px; }
   .editor h3 { font-size: 14px; font-weight: 500; margin: 0; }
-  .pill { display: inline-flex; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 17px; background: var(--secondary-background-color); }
-  .pill input[type="time"] { height: 34px; width: auto; padding: 0 2px; border: 0; background: none; }
+  .pill { display: inline-flex; align-items: center; min-height: 36px; padding: 0 0 0 10px; border-radius: 22px; background: var(--zapny-surface); }
+  .pill.fixed { padding-right: 10px; }
+  .pill input[type="time"] { height: 36px; width: auto; padding: 0 2px; border: 0; background: none; }
   .pill input[aria-invalid="true"] { color: var(--error-color); }
   .pill input::-webkit-calendar-picker-indicator { display: none; }
-  .pill button { min-height: 34px; margin-right: -10px; color: var(--secondary-text-color); }
-  @media (pointer: coarse) { .bar { min-height: 30px; } .pill, .pill input[type="time"], .pill button { min-height: 40px; } .pill { border-radius: 20px; } }
-  .day { display: grid; grid-template-columns: 110px 1fr; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--divider-color); }
+  .pill button { min-width: 36px; min-height: 36px; padding: 0; border-radius: 50%; }
+  .day { display: grid; grid-template-columns: 110px 1fr; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--zapny-border); }
   .day:first-child { border-top: 0; padding-top: 0; }
-  .day h3 { font-size: 15px; font-weight: 500; margin: 0; line-height: 40px; }
-  .free { color: var(--secondary-text-color); line-height: 40px; }
+  .day h3 { font-size: 15px; font-weight: 500; margin: 0; line-height: 44px; }
+  .free { color: var(--zapny-text-2); line-height: 44px; }
   .day.empty .slots { display: flex; align-items: center; gap: 16px; }
   .interval { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-  input[type="time"] { font: inherit; color: inherit; background: var(--secondary-background-color); border: 1px solid var(--divider-color); border-radius: 8px; padding: 0 8px; height: 40px; box-sizing: border-box; color-scheme: light dark; }
+  input[type="time"] { font: inherit; color: inherit; background: var(--zapny-surface); border: 1px solid var(--zapny-border); border-radius: var(--zapny-radius-s); padding: 0 8px; height: 44px; box-sizing: border-box; color-scheme: light dark; }
   input[aria-invalid="true"] { border-color: var(--error-color); }
-  button { font: inherit; font-size: 14px; font-weight: 500; color: var(--primary-color); background: none; border: 0; border-radius: 8px; min-height: 40px; padding: 0 10px; cursor: pointer; }
-  button:hover { background: var(--secondary-background-color); }
-  button:focus-visible, input:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-  button.primary { background: var(--primary-color); color: var(--text-primary-color, #fff); padding: 0 20px; }
-  .actions { margin-left: -10px; }
-  .footer { position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 12px 0; background: var(--primary-background-color); }
+  button { font: inherit; font-size: 14px; font-weight: 500; color: var(--zapny-text); background: var(--zapny-surface); border: 0; border-radius: var(--zapny-radius-s); min-height: 36px; padding: 0 12px; cursor: pointer; }
+  button:hover { box-shadow: inset 0 0 0 1px var(--zapny-text-2); }
+  main button { min-height: 44px; }
+  .remove { width: 44px; padding: 0; }
+  a { color: inherit; }
+  /* The dark ring keeps the amber outline visible on a light background. */
+  button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--zapny-accent); outline-offset: 2px; box-shadow: 0 0 0 2px var(--zapny-text); }
+  button.primary { background: var(--zapny-accent); color: var(--zapny-on-accent); padding: 0 20px; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .footer { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 0; background: var(--primary-background-color); }
   .footer.idle { display: none; }
-  .message { color: var(--secondary-text-color); }
-  .message.error { color: var(--error-color); }
+  .message { color: var(--zapny-text-2); }
+  .message.error { color: var(--zapny-text); }
+  .message ha-icon { --mdc-icon-size: 20px; margin-right: 8px; color: var(--error-color); }
   .warning { border-left: 4px solid var(--warning-color); }
   .warning p { margin: 4px 0 0; line-height: 1.4; }
   .day.fixed { line-height: 28px; }
@@ -191,6 +216,8 @@ const STYLE = `
   .content { padding: 0 16px 16px; }
   .content .card { border: 0; padding: 0; }
   .content .footer { background: var(--ha-card-background, var(--card-background-color, #fff)); }
+  @media (pointer: coarse) { button, .pill, .pill input[type="time"], .pill button { min-height: 44px; } .pill button { min-width: 44px; } .bar { min-height: 30px; } }
+  @media (prefers-reduced-motion: reduce) { input[role="switch"], input[role="switch"]::before { transition: none; } }
   @container (max-width: 480px) { .day { grid-template-columns: 1fr; } .day h3, .free { line-height: 28px; } }
 `;
 
@@ -202,6 +229,12 @@ function el(tag, properties = {}, ...children) {
   }
   node.append(...children.filter((child) => child != null));
   return node;
+}
+
+function alertIcon() {
+  const icon = el("ha-icon");
+  icon.icon = "mdi:alert-circle-outline";
+  return icon;
 }
 
 // Shows and edits the schedules. The panel and the card differ only in what is around it.
@@ -323,10 +356,14 @@ class ScheduleView extends HTMLElement {
     const t = this._t;
     if (this._error) {
       const text = `${t.loadFailed}: ${this._error}`;
-      return [el("p", { className: "message error" }, text)];
+      return [el("p", { className: "message error", role: "alert" }, alertIcon(), text)];
     }
-    if (this._mowers && !this._mowers.length) return [el("p", {}, t.noMower)];
-    return (this._mowers ?? []).flatMap((mower) => this._mower(mower));
+    if (!this._mowers) return [el("p", { className: "message" }, t.loading)];
+    if (!this._mowers.length) {
+      const link = { href: DOCUMENTATION, target: "_blank", rel: "noreferrer" };
+      return [el("p", {}, t.noMower, " ", el("a", link, t.help))];
+    }
+    return this._mowers.flatMap((mower) => this._mower(mower));
   }
 
   _mower(mower) {
@@ -377,6 +414,7 @@ class ScheduleView extends HTMLElement {
             className: message?.error ? "message error" : "message",
             role: "status",
           },
+          message?.error ? alertIcon() : null,
           message?.text ?? "",
         ),
       ),
@@ -550,11 +588,12 @@ class ScheduleView extends HTMLElement {
                 el(
                   "button",
                   {
+                    className: "remove",
                     "aria-label": `${t.remove}: ${name}, ${day[position].start}`,
                     onclick: () =>
                       this._edit(mower, (days) => days[index].splice(position, 1)),
                   },
-                  t.remove,
+                  "✕",
                 ),
               ),
             )
@@ -819,7 +858,7 @@ class ScheduleCard extends ScheduleView {
       ...day.map((interval, position) =>
         el(
           "div",
-          { className: "pill" },
+          { className: this._editable ? "pill" : "pill fixed" },
           ...(this._editable
             ? [
                 this._time(mower, day, index, position, "start"),
@@ -870,9 +909,7 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: "yardforce-x50i-schedule-card",
   preview: true,
-  get name() {
-    return `Yardforce: ${texts().title}`;
-  },
+  name: "Zapny Mower Schedule Card",
   get description() {
     return texts().cardDescription;
   },

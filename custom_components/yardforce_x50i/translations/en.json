@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Yardforce",
+        "title": "Zapny Mower",
         "description": "How should Home Assistant reach the mower?",
         "menu_options": {
           "cloud": "Through the MOWAP cloud",
@@ -25,7 +25,7 @@
         }
       },
       "local": {
-        "title": "Yardforce",
+        "title": "Zapny Mower",
         "description": "Enter the mower's address. Keep the default if Home Assistant is connected to the mower's hotspot, otherwise use the mower's IP address in your network.",
         "data": {
           "host": "Address",
@@ -37,13 +37,13 @@
       },
       "model": {
         "title": "Mower model",
-        "description": "The model names the mower and tells the Yardforce card which mower to draw. You can change it later in the options.\n\nOnly the X50i was tried with this integration. The other models use the MOWAP app too, but whether they can be controlled is not confirmed.",
+        "description": "The model names the mower and tells the Zapny Mower Card which mower to draw. You can change it later in the options.\n\nOnly the X50i was tried with this integration. The other models use the MOWAP app too, but whether they can be controlled is not confirmed.",
         "data": {
           "model": "Model"
         }
       },
       "reconfigure": {
-        "title": "Yardforce",
+        "title": "Zapny Mower",
         "description": "Enter the new address of the mower.",
         "data": {
           "host": "Address",
@@ -93,7 +93,7 @@
           "drying_time": "Drying time after rain"
         },
         "data_description": {
-          "model": "The Yardforce card draws this mower.",
+          "model": "The Zapny Mower Card draws this mower.",
           "rain_sensor": "A sensor that is on when it is wet, or one that measures the amount or intensity of rain.",
           "weather": "Waits when the current weather is rain, hail or snow. The forecast is not used."
         }
