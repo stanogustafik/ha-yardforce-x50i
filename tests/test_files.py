@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-INTEGRATION = Path(__file__).parents[1] / "custom_components" / "yardforce_x50i"
+INTEGRATION = Path(__file__).parents[1] / "custom_components" / "zapny_yardforce"
 
 
 def read(name: str) -> Any:
@@ -24,7 +24,7 @@ def keys(value: Any, path: str = "") -> set[str]:
 
 def test_domain_stays() -> None:
     """A different domain would lose the mowers that are already set up."""
-    assert read("manifest.json")["domain"] == INTEGRATION.name == "yardforce_x50i"
+    assert read("manifest.json")["domain"] == INTEGRATION.name == "zapny_yardforce"
 
 
 def test_languages_have_the_same_texts() -> None:

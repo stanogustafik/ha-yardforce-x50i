@@ -17,7 +17,7 @@ from .const import DOMAIN, SIGNAL_SCHEDULES_CHANGED
 from .coordinator import MowerConfigEntry
 from .schedule import DAYS_SCHEMA
 
-PANEL_URL = "yardforce-x50i"
+PANEL_URL = "zapny-yardforce"
 _SCRIPT_URL = f"/{DOMAIN}/schedule.js"
 _SCRIPT_PATH = Path(__file__).parent / "frontend" / "schedule.js"
 
@@ -46,7 +46,7 @@ async def async_show_panel(hass: HomeAssistant) -> None:
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL_URL,
-        webcomponent_name="yardforce-x50i-panel",
+        webcomponent_name="zapny-yardforce-panel",
         sidebar_title="Kosenie" if hass.config.language == "sk" else "Mowing",
         sidebar_icon="mdi:robot-mower",
         module_url=await _module_url(hass),

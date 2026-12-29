@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="custom_components/yardforce_x50i/brand/icon@2x.png" width="128" alt="Zapny Yardforce">
+  <img src="custom_components/zapny_yardforce/brand/icon@2x.png" width="128" alt="Zapny Yardforce">
 </p>
 
 <h1 align="center">Zapny Yardforce</h1>
@@ -78,8 +78,17 @@ python tools/probe.py               # pripojenie na hotspot kosačky
 3. **Nastavenia → Zariadenia a služby → Pridať integráciu → Zapny Yardforce**, vyber spojenie a
    potom model.
 
-Aktualizácia zo staršej verzie zmení názov a vzhľad. Kosačka, jej rozvrh aj všetky ID entít
-ostanú.
+**Aktualizácia z verzie 0.8.0 alebo staršej:** integrácia má od verzie 0.9.0 nové vnútorné
+meno `zapny_yardforce`. Home Assistant ju berie ako novú, preto treba kosačku pridať znova a
+znova nastaviť rozvrh.
+
+1. Zapíš si časy rozvrhu a možnosti integrácie.
+2. V **Nastavenia → Zariadenia a služby** odstráň starý záznam kosačky.
+3. Aktualizuj integráciu v HACS a reštartuj Home Assistant.
+4. Pridaj **Zapny Yardforce** znova podľa kroku 3 vyššie, potom nastav možnosti a rozvrh.
+5. Skontroluj ID entít v kartách a automatizáciách. Ak používaš kartu rozvrhu, zmeň jej `type`
+   na `custom:zapny-yardforce-schedule-card`.
+6. Ak priečinok `custom_components/yardforce_x50i` ostal, zmaž ho.
 
 Vyžaduje Home Assistant 2026.2 alebo novší. Ikona integrácie sa zobrazuje od verzie 2026.3.
 

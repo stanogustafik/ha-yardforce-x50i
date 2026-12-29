@@ -12,9 +12,9 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 import voluptuous as vol
 
-from custom_components.yardforce_x50i.mowap import StateCode
-from custom_components.yardforce_x50i.rain import RainWatch
-from custom_components.yardforce_x50i.schedule import (
+from custom_components.zapny_yardforce.mowap import StateCode
+from custom_components.zapny_yardforce.rain import RainWatch
+from custom_components.zapny_yardforce.schedule import (
     DAYS_SCHEMA,
     Interval,
     MowingSchedule,
@@ -550,7 +550,7 @@ async def test_panel_commands(
     client = await hass_ws_client(hass)
 
     async def call(command: str, **data: Any) -> dict[str, Any]:
-        await client.send_json_auto_id({"type": f"yardforce_x50i/{command}", **data})
+        await client.send_json_auto_id({"type": f"zapny_yardforce/{command}", **data})
         return await client.receive_json()
 
     plan = days(("09:00", "11:00"))
@@ -588,7 +588,7 @@ async def test_schedules_are_sent_after_every_change(
     hass_read_only_access_token: str,
 ) -> None:
     client = await hass_ws_client(hass, hass_read_only_access_token)
-    await client.send_json_auto_id({"type": "yardforce_x50i/schedules"})
+    await client.send_json_auto_id({"type": "zapny_yardforce/schedules"})
     subscription = await client.receive_json()
     assert subscription["success"]
 
@@ -620,13 +620,13 @@ async def test_schedules_are_sent_after_every_change(
 async def test_panel_is_served_and_removed(
     hass: HomeAssistant, entry: MockConfigEntry, hass_client: Any
 ) -> None:
-    panel = hass.data["frontend_panels"]["yardforce-x50i"]
+    panel = hass.data["frontend_panels"]["zapny-yardforce"]
     url = panel.config["_panel_custom"]["module_url"]
     response = await (await hass_client()).get(url)
     assert response.status == 200
     script = await response.text()
-    assert '"yardforce-x50i-panel"' in script
-    assert '"yardforce-x50i-schedule-card"' in script
+    assert '"zapny-yardforce-panel"' in script
+    assert '"zapny-yardforce-schedule-card"' in script
     assert url in hass.data["frontend_extra_module_url"].urls  # for the card
     assert await hass.config_entries.async_unload(entry.entry_id)
-    assert "yardforce-x50i" not in hass.data["frontend_panels"]
+    assert "zapny-yardforce" not in hass.data["frontend_panels"]

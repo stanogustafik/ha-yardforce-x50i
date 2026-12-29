@@ -16,7 +16,7 @@ import sys
 
 # Import the library on its own, because the integration around it needs Home Assistant.
 sys.path.append(
-    str(Path(__file__).parent.parent / "custom_components" / "yardforce_x50i")
+    str(Path(__file__).parent.parent / "custom_components" / "zapny_yardforce")
 )
 
 from mowap import (  # noqa: E402

@@ -1,6 +1,6 @@
 import pytest
 
-from custom_components.yardforce_x50i.mowap import (
+from custom_components.zapny_yardforce.mowap import (
     Command,
     ForbiddenCommandError,
     Frame,
@@ -8,7 +8,7 @@ from custom_components.yardforce_x50i.mowap import (
     encode_command,
     encode_frame,
 )
-from custom_components.yardforce_x50i.mowap.frame import HEARTBEAT
+from custom_components.zapny_yardforce.mowap.frame import HEARTBEAT
 
 STATE_REPLY = bytes.fromhex("55AA0900810000000000000C95")
 

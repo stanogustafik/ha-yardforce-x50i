@@ -2,7 +2,7 @@ from datetime import date, datetime, time
 
 import pytest
 
-from custom_components.yardforce_x50i.mowap import (
+from custom_components.zapny_yardforce.mowap import (
     Activity,
     Command,
     ErrorCode,
@@ -13,8 +13,8 @@ from custom_components.yardforce_x50i.mowap import (
     TimeInterval,
     WorkMode,
 )
-from custom_components.yardforce_x50i.mowap.const import STATE_ACTIVITY
-from custom_components.yardforce_x50i.mowap.model import (
+from custom_components.zapny_yardforce.mowap.const import STATE_ACTIVITY
+from custom_components.zapny_yardforce.mowap.model import (
     decode_cut_days,
     encode_cut_days,
     encode_schedule_interval,

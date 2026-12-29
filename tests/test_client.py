@@ -4,7 +4,7 @@ from datetime import datetime, time
 
 import pytest
 
-from custom_components.yardforce_x50i.mowap import (
+from custom_components.zapny_yardforce.mowap import (
     EMPTY_INTERVAL,
     Activity,
     Command,

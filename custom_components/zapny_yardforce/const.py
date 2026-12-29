@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-DOMAIN = "yardforce_x50i"
+DOMAIN = "zapny_yardforce"
 UPDATE_INTERVAL = timedelta(seconds=30)
 CLOUD_UPDATE_INTERVAL = timedelta(minutes=1)
 SETTINGS_INTERVAL = timedelta(minutes=10)

@@ -18,8 +18,8 @@ from homeassistant.exceptions import HomeAssistantError
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.yardforce_x50i.const import DOMAIN
-from custom_components.yardforce_x50i.mowap import (
+from custom_components.zapny_yardforce.const import DOMAIN
+from custom_components.zapny_yardforce.mowap import (
     AccountLockedError,
     MowerAuthError,
     MowerConnectionError,
@@ -27,8 +27,8 @@ from custom_components.yardforce_x50i.mowap import (
     MowerTimeoutError,
     StateCode,
 )
-from custom_components.yardforce_x50i.mowap import cloud as cloud_module
-from custom_components.yardforce_x50i.mowap.cloud import CloudMowerClient, sign_in
+from custom_components.zapny_yardforce.mowap import cloud as cloud_module
+from custom_components.zapny_yardforce.mowap.cloud import CloudMowerClient, sign_in
 
 from .conftest import choose_model, value, wait_until
 from .simulator import SimulatedCloud, frame
