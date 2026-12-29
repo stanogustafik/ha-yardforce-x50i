@@ -1,4 +1,4 @@
-"""Yardforce mowers for Home Assistant."""
+"""Zapny Mower for Home Assistant."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Constants of the Yardforce integration."""
+"""Constants of the Zapny Mower integration."""
 
 from datetime import timedelta
 
