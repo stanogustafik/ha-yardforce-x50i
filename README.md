@@ -25,7 +25,7 @@ is already filled in. To change it later, open the integration's options. The mo
 the mower and tells the [Yardforce card][card] which mower to draw. It has no effect on the
 commands. Mowers added before 0.7.0 are an X50i.
 
-[card]: https://github.com/zapny-ha/lawn-mower-card-yardforce-x50i
+[card]: https://github.com/zapny-ha/zapny-yardforce-mower-card
 
 ## Connection
 
@@ -61,7 +61,7 @@ python tools/probe.py               # connected to the mower's hotspot
 ## Installation
 
 1. In HACS, open the menu, choose **Custom repositories** and add
-   `https://github.com/zapny-ha/ha-yardforce-x50i` as an **Integration**.
+   `https://github.com/zapny-ha/zapny-yardforce` as an **Integration**.
 2. Download **Yardforce** and restart Home Assistant.
 3. Go to **Settings > Devices & services > Add integration**, choose **Yardforce**,
    pick the connection and then the model.
