@@ -67,6 +67,8 @@ class CloudAccount:
     password_hash: str
     mowers: Mapping[bytes, str]
     """Names of the account's mowers by MAC."""
+    models: Mapping[bytes, str]
+    """What the cloud calls their models, where it says so."""
 
 
 async def sign_in(
@@ -95,6 +97,7 @@ async def sign_in(
         )
     )
     mowers: dict[bytes, str] = {}
+    models: dict[bytes, str] = {}
     try:
         alias, token = str(login["alias"]), str(login["token"])
         for page in range(1, _MAX_PAGES + 1):
@@ -116,11 +119,13 @@ async def sign_in(
                 device = item["wDevice"]
                 mac = bytes.fromhex(device["mac"].replace(":", "").replace("-", ""))
                 mowers[mac] = device.get("deviceName") or mac.hex()
+                if isinstance(model := device.get("model"), str):
+                    models[mac] = model
             if len(items) < _PAGE_SIZE:
                 break
     except (AttributeError, KeyError, TypeError, ValueError) as err:
         raise MowerConnectionError(f"Unexpected answer of the cloud: {err!r}") from err
-    return CloudAccount(alias, password_hash, mowers)
+    return CloudAccount(alias, password_hash, mowers, models)
 
 
 async def _call(request: Any) -> dict[str, Any]:

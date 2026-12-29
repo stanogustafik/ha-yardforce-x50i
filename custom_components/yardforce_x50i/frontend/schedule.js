@@ -871,7 +871,7 @@ window.customCards.push({
   type: "yardforce-x50i-schedule-card",
   preview: true,
   get name() {
-    return `Yard Force X50i: ${texts().title}`;
+    return `Yardforce: ${texts().title}`;
   },
   get description() {
     return texts().cardDescription;

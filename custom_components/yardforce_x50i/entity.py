@@ -15,6 +15,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import MowerConfigEntry, MowerCoordinator
+from .models import model_name
 from .mowap import Command, MowerClient, MowerData
 
 
@@ -32,7 +33,7 @@ class MowerEntity(CoordinatorEntity[MowerCoordinator]):
             identifiers={(DOMAIN, entry_id)},
             name=coordinator.config_entry.title,
             manufacturer="Yard Force",
-            model="X50i",
+            model=model_name(coordinator.config_entry.options),
             sw_version=coordinator.data.firmware or None,
         )
 

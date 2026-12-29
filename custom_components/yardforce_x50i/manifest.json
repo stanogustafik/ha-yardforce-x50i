@@ -1,6 +1,6 @@
 {
   "domain": "yardforce_x50i",
-  "name": "Yard Force X50i",
+  "name": "Yardforce",
   "codeowners": ["@stanogustafik"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
@@ -10,5 +10,5 @@
   "issue_tracker": "https://github.com/stanogustafik/ha-yardforce-x50i/issues",
   "loggers": ["custom_components.yardforce_x50i"],
   "requirements": [],
-  "version": "0.6.0"
+  "version": "0.7.0"
 }

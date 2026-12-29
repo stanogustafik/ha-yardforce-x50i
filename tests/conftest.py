@@ -1,12 +1,13 @@
 import asyncio
 from collections.abc import AsyncIterator, Callable
 
+from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.yardforce_x50i.const import DOMAIN
+from custom_components.yardforce_x50i.const import CONF_MODEL, DOMAIN
 from custom_components.yardforce_x50i.mowap import client
 
 from .simulator import SimulatedMower
@@ -60,3 +61,15 @@ async def wait_until(condition: Callable[[], bool]) -> None:
     async with asyncio.timeout(3):
         while not condition():  # noqa: ASYNC110
             await asyncio.sleep(0.005)
+
+
+async def choose_model(
+    hass: HomeAssistant, step: ConfigFlowResult, model: str = "x50i"
+) -> ConfigFlowResult:
+    """Finish the setup dialog once the mower answered."""
+    assert step["step_id"] == "model", step
+    result = await hass.config_entries.flow.async_configure(
+        step["flow_id"], {CONF_MODEL: model}
+    )
+    await hass.async_block_till_done()
+    return result

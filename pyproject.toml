@@ -1,7 +1,7 @@
 [project]
 name = "ha-yardforce-x50i"
-version = "0.6.0"
-description = "Home Assistant custom integration for the Yard Force X50i robotic mower"
+version = "0.7.0"
+description = "Home Assistant custom integration for the Yard Force robotic mowers"
 readme = "README.md"
 requires-python = ">=3.13"
 

@@ -14,8 +14,10 @@ from homeassistant.const import UnitOfLength, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .const import CONF_MODEL
 from .coordinator import MowerConfigEntry
 from .entity import SettingDescription, SettingEntity, async_add_settings
+from .models import DEFAULT_MODEL
 from .mowap import Command, MowerClient
 
 PARALLEL_UPDATES = 0
@@ -32,7 +34,7 @@ SETTINGS = (
         translation_key="edge_width",
         device_class=NumberDeviceClass.DISTANCE,
         native_unit_of_measurement=UnitOfLength.CENTIMETERS,
-        # What the app offers for the X50i. Other models have 20 to 50 cm.
+        # What the app offers for the X50i, see SettingNumber for other models.
         native_min_value=10,
         native_max_value=40,
         native_step=10,
@@ -77,6 +79,16 @@ async def async_setup_entry(
 
 class SettingNumber(SettingEntity[int], NumberEntity):
     """A setting that is a whole number."""
+
+    @property
+    def native_max_value(self) -> float:
+        """Return the largest value."""
+        model = self.coordinator.config_entry.options.get(CONF_MODEL, DEFAULT_MODEL)
+        if self.entity_description.key == "edge_width" and model != DEFAULT_MODEL:
+            # The app offers 10 to 40 or 20 to 50 cm, as the cloud tells it. Which of
+            # them other models have is unknown, so nothing is ruled out.
+            return 50
+        return self.entity_description.native_max_value
 
     @property
     def native_value(self) -> int | None:

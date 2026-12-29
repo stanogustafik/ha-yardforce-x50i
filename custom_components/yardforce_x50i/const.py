@@ -1,4 +1,4 @@
-"""Constants of the Yard Force X50i integration."""
+"""Constants of the Yardforce integration."""
 
 from datetime import timedelta
 
@@ -11,6 +11,7 @@ SIGNAL_SCHEDULES_CHANGED = f"{DOMAIN}_schedules_changed"
 
 CONF_ALIAS = "alias"
 CONF_MAC = "mac"
+CONF_MODEL = "model"
 CONF_PASSWORD_HASH = "password_hash"
 CONF_DRYING_TIME = "drying_time"
 CONF_RAIN_SENSOR = "rain_sensor"
