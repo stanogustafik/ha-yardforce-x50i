@@ -1,16 +1,31 @@
-# Yard Force X50i for Home Assistant
+# Yardforce for Home Assistant
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="custom_components/yardforce_x50i/brand/dark_logo.png">
-  <img alt="Yard Force X50i" src="custom_components/yardforce_x50i/brand/logo.png" height="128">
+  <img alt="Yardforce" src="custom_components/yardforce_x50i/brand/logo.png" height="128">
 </picture>
 
-Custom integration for the Yard Force X50i robotic mower, which uses the MOWAP app. It
-reaches the mower through the MOWAP cloud or directly over WiFi.
+Custom integration for Yard Force robotic mowers that use the MOWAP app. It reaches the
+mower through the MOWAP cloud or directly over WiFi.
 
 **Testing on a real mower has only begun.** A real X50i was added through the cloud.
 Commands and the schedule are not confirmed on it yet. The protocol comes from static
 analysis of MOWAP 1.5.2.
+
+## Models
+
+| Model | Control through this integration |
+| --- | --- |
+| X50i | Added and read on a real mower |
+| X60i, X80i, X100i | Not tried. They share a manual with the X50i. |
+| AMIRO 350i, AMIRO 400i | Not tried. Their manual names the MOWAP app too. |
+
+You choose the model when you add the mower. If the cloud names a model from this list, it
+is already filled in. To change it later, open the integration's options. The model names
+the mower and tells the [Yardforce card][card] which mower to draw. It has no effect on the
+commands. Mowers added before 0.7.0 are an X50i.
+
+[card]: https://github.com/stanogustafik/lawn-mower-card-yardforce-x50i
 
 ## Connection
 
@@ -47,9 +62,12 @@ python tools/probe.py               # connected to the mower's hotspot
 
 1. In HACS, open the menu, choose **Custom repositories** and add
    `https://github.com/stanogustafik/ha-yardforce-x50i` as an **Integration**.
-2. Download **Yard Force X50i** and restart Home Assistant.
-3. Go to **Settings > Devices & services > Add integration**, choose **Yard Force X50i**
-   and pick the connection.
+2. Download **Yardforce** and restart Home Assistant.
+3. Go to **Settings > Devices & services > Add integration**, choose **Yardforce**,
+   pick the connection and then the model.
+
+Updating from an older version changes only the visible name. The mower, its schedule and
+all entity IDs stay.
 
 Requires Home Assistant 2026.2 or newer. The integration icon is shown from 2026.3.
 
@@ -82,7 +100,7 @@ Administrators find **Mowing** (**Kosenie** in Slovak) in the sidebar. Set the t
 each day there and turn the schedule on. It is off after installation.
 
 - The same schedule is available as a dashboard card. Edit a dashboard, choose **Add card**
-  and look for **Yard Force X50i: Mowing schedule**. Only administrators can change the
+  and look for **Yardforce: Mowing schedule**. Only administrators can change the
   times, other users see them.
 - Home Assistant starts the mower at the beginning of each time and sends it back at the
   end. Runs you start yourself outside these times are left alone.
@@ -90,7 +108,7 @@ each day there and turn the schedule on. It is off after installation.
   why the last one did not happen. **Skip it** leaves out only that start and can be taken
   back until then. If mowing is waiting, for example for dry grass, that one is skipped.
 - To make the schedule wait for dry grass, open the integration's options (the gear in
-  **Settings → Devices & services → Yard Force X50i**) and choose a rain sensor, a weather
+  **Settings → Devices & services → Yardforce**) and choose a rain sensor, a weather
   entity or both, and how long the grass dries. When it is wet, a start waits and a
   scheduled run is sent back. Mowing begins or goes on when it dries at least 15 minutes
   before the end of the scheduled time. A start in Home Assistant works in any weather. An

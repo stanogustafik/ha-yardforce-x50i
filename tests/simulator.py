@@ -164,6 +164,7 @@ class SimulatedCloud(SimulatedMower):
             "imageName": "",
         }
         self.devices = [(self.mac.hex().upper(), "Kosa")]
+        self.model: str | None = "X50i"
         self.api_url = ""
 
     async def __aenter__(self) -> SimulatedCloud:
@@ -201,7 +202,14 @@ class SimulatedCloud(SimulatedMower):
         size = int(query["pageSize"])
         first = (int(query["pageNumber"]) - 1) * size
         datas = [
-            {"wDevice": {"mac": mac, "deviceName": name, "online": True}}
+            {
+                "wDevice": {
+                    "mac": mac,
+                    "deviceName": name,
+                    "online": True,
+                    "model": self.model,
+                }
+            }
             for mac, name in self.devices[first : first + size]
         ]
         return web.Response(text=json.dumps({"success": True, "datas": datas}))

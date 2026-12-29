@@ -32,6 +32,10 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -42,12 +46,14 @@ from .const import (
     CONF_ALIAS,
     CONF_DRYING_TIME,
     CONF_MAC,
+    CONF_MODEL,
     CONF_PASSWORD_HASH,
     CONF_RAIN_SENSOR,
     CONF_WEATHER,
     DOMAIN,
 )
 from .coordinator import create_client, uses_cloud
+from .models import DEFAULT_MODEL, MODELS, entry_title, recognize_model
 from .mowap import (
     DIRECT_HOST,
     DIRECT_PORT,
@@ -61,7 +67,13 @@ from .mowap.cloud import CloudAccount, sign_in
 
 _LOGGER = logging.getLogger(__name__)
 
-TITLE = "Yard Force X50i"
+MODEL_SELECTOR = SelectSelector(
+    SelectSelectorConfig(
+        options=[SelectOptionDict(value=k, label=v) for k, v in MODELS.items()],
+        mode=SelectSelectorMode.DROPDOWN,
+    )
+)
+MODEL_SCHEMA = vol.Schema({vol.Required(CONF_MODEL): MODEL_SELECTOR})
 
 LOCAL_SCHEMA = vol.Schema(
     {
@@ -83,6 +95,7 @@ CLOUD_SCHEMA = vol.Schema(
 )
 OPTIONS_SCHEMA = vol.Schema(
     {
+        vol.Required(CONF_MODEL, default=DEFAULT_MODEL): MODEL_SELECTOR,
         vol.Optional(CONF_RAIN_SENSOR): EntitySelector(
             EntitySelectorConfig(
                 filter=[
@@ -119,6 +132,7 @@ class MowerConfigFlow(ConfigFlow, domain=DOMAIN):
 
     _username: str
     _account: CloudAccount
+    _data: dict[str, Any]
 
     @staticmethod
     @callback
@@ -141,7 +155,8 @@ class MowerConfigFlow(ConfigFlow, domain=DOMAIN):
             self._async_abort_entries_match(user_input)
             if not (errors := await self._check(user_input)):
                 self._abort_if_unique_id_configured(updates=user_input)
-                return self.async_create_entry(title=TITLE, data=user_input)
+                self._data = user_input
+                return await self.async_step_model()
         return self._form("local", LOCAL_SCHEMA, user_input, errors)
 
     async def async_step_cloud(
@@ -168,11 +183,26 @@ class MowerConfigFlow(ConfigFlow, domain=DOMAIN):
             self._abort_if_unique_id_configured()
             data = self._cloud_data() | user_input
             if not (errors := await self._check(data)):
-                return self.async_create_entry(title=TITLE, data=data)
+                self._data = data
+                return await self.async_step_model()
         schema = vol.Schema(
             {vol.Required(CONF_MAC, default=next(iter(mowers))): vol.In(mowers)}
         )
         return self._form("mower", schema, user_input, errors)
+
+    async def async_step_model(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose the model. The cloud may know it, the mower itself does not say."""
+        if user_input is not None:
+            return self.async_create_entry(
+                title=entry_title(user_input), data=self._data, options=user_input
+            )
+        known = None
+        if CONF_ALIAS in self._data:
+            mac = bytes.fromhex(self._data[CONF_MAC])
+            known = recognize_model(self._account.models.get(mac, ""))
+        return self._form("model", MODEL_SCHEMA, known and {CONF_MODEL: known}, {})
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
@@ -281,17 +311,23 @@ class MowerConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class MowerOptionsFlow(OptionsFlowWithReload):
-    """Asks what the schedule should know about rain."""
+    """Asks for the model and what the schedule should know about rain."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Choose the entities."""
+        """Choose the model and the entities."""
+        entry = self.config_entry
         if user_input is not None:
+            # A name the user gave the mower stays.
+            if entry.title == entry_title(entry.options):
+                self.hass.config_entries.async_update_entry(
+                    entry, title=entry_title(user_input)
+                )
             return self.async_create_entry(data=user_input)
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
-                OPTIONS_SCHEMA, self.config_entry.options
+                OPTIONS_SCHEMA, entry.options
             ),
         )

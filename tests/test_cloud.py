@@ -30,7 +30,7 @@ from custom_components.yardforce_x50i.mowap import (
 from custom_components.yardforce_x50i.mowap import cloud as cloud_module
 from custom_components.yardforce_x50i.mowap.cloud import CloudMowerClient, sign_in
 
-from .conftest import value, wait_until
+from .conftest import choose_model, value, wait_until
 from .simulator import SimulatedCloud, frame
 
 MOWER = "lawn_mower.yard_force_x50i"
@@ -236,7 +236,7 @@ async def test_add_mower(hass: HomeAssistant, cloud: SimulatedCloud) -> None:
     )
     assert result["errors"] == {"base": "invalid_auth"}
     result = await hass.config_entries.flow.async_configure(flow["flow_id"], LOGIN)
-    await hass.async_block_till_done()
+    result = await choose_model(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == DATA  # without the password itself
     assert result["result"].unique_id == "a1:b2:c3:d4:e5:f6"
@@ -257,8 +257,26 @@ async def test_choose_mower(hass: HomeAssistant, cloud: SimulatedCloud) -> None:
     result = await hass.config_entries.flow.async_configure(
         flow["flow_id"], {"mac": "a1b2c3d4e5f6"}
     )
-    await hass.async_block_till_done()
+    result = await choose_model(hass, result)
     assert result["data"] == DATA
+
+
+@pytest.mark.parametrize(
+    ("reported", "suggested"),
+    [("X100i", "x100i"), ("Yard Force AMIRO400i", "amiro_400i"), ("NX60i", None)]
+    + [("", None), (None, None)],
+)
+async def test_model_from_the_cloud(
+    hass: HomeAssistant,
+    cloud: SimulatedCloud,
+    reported: str | None,
+    suggested: str | None,
+) -> None:
+    cloud.model = reported
+    flow = await start_cloud_flow(hass)
+    result = await hass.config_entries.flow.async_configure(flow["flow_id"], LOGIN)
+    (field,) = result["data_schema"].schema
+    assert (field.description or {}).get("suggested_value") == suggested
 
 
 async def test_retry_needs_no_new_sign_in(
@@ -275,7 +293,7 @@ async def test_retry_needs_no_new_sign_in(
     assert result["errors"] == {"base": "cloud_no_reply"}
     cloud.silent_commands = set()
     result = await hass.config_entries.flow.async_configure(flow["flow_id"], choice)
-    await hass.async_block_till_done()
+    result = await choose_model(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert [request[0] for request in cloud.http] == ["login", "devices"]
 

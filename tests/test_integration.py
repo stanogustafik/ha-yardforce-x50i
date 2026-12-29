@@ -21,7 +21,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.yardforce_x50i.const import DOMAIN
 from custom_components.yardforce_x50i.mowap import ErrorCode, StateCode
 
-from .conftest import address, value, wait_until
+from .conftest import address, choose_model, value, wait_until
 from .simulator import SimulatedMower
 
 pytestmark = pytest.mark.usefixtures("fast_client")
@@ -159,7 +159,7 @@ async def test_add_mower(
     result = await hass.config_entries.flow.async_configure(
         flow["flow_id"], address(mower)
     )
-    await hass.async_block_till_done()
+    result = await choose_model(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == address(mower)
     assert result["result"].unique_id == ("a1:b2:c3:d4:e5:f6" if reports_mac else None)
@@ -227,7 +227,7 @@ def test_translations_are_complete() -> None:
 
 async def test_rain_options(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    options = {"weather": "weather.home", "drying_time": 90}
+    options = {"model": "x50i", "weather": "weather.home", "drying_time": 90}
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], options
     )
@@ -235,3 +235,42 @@ async def test_rain_options(hass: HomeAssistant, entry: MockConfigEntry) -> None
     await hass.async_block_till_done()
     assert entry.options == options
     assert entry.state is ConfigEntryState.LOADED
+
+
+def device_model(hass: HomeAssistant, entry: MockConfigEntry) -> tuple:
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    return device.name, device.model
+
+
+async def test_add_another_model(hass: HomeAssistant, mower: SimulatedMower) -> None:
+    flow = await start_local_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], address(mower)
+    )
+    assert not hass.config_entries.async_entries(DOMAIN)
+    result = await choose_model(hass, result, "amiro_400i")
+    name = ("Yard Force AMIRO 400i", "AMIRO 400i")
+    assert device_model(hass, result["result"]) == name
+    assert value(hass, "lawn_mower.yard_force_amiro_400i") == "paused"
+    width = "number.yard_force_amiro_400i_edge_width"
+    await wait_until(lambda: hass.states.get(width) is not None)
+    assert hass.states.get(width).attributes["max"] == 50
+
+
+@pytest.mark.parametrize(
+    ("title", "renamed"),
+    [("Yard Force X50i", "Yard Force X80i"), ("Zahrada", "Zahrada")],
+)
+async def test_change_model(
+    hass: HomeAssistant, entry: MockConfigEntry, title: str, renamed: str
+) -> None:
+    """An entry from before 0.7.0 has no model and is an X50i."""
+    hass.config_entries.async_update_entry(entry, title=title)
+    assert device_model(hass, entry) == ("Yard Force X50i", "X50i")
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    await hass.config_entries.options.async_configure(
+        result["flow_id"], {"model": "x80i", "drying_time": 120}
+    )
+    await hass.async_block_till_done()
+    assert device_model(hass, entry) == (renamed, "X80i")
+    assert value(hass, MOWER) == "paused"  # the entities keep their IDs
