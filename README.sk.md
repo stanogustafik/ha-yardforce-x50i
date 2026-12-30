@@ -171,6 +171,10 @@ obsahuje MAC adresu kosačky, ale nie heslo ani jeho odtlačok.
 
 Informácie pre vývojárov a pôvod prevzatých častí sú v [anglickom README](README.md#development).
 
+## Licencia
+
+[MIT](LICENSE)
+
 ---
 
 <sub>Zapny je nezávislý projekt, nie je spojený s Home Assistant, Nabu Casa, Yard Force ani MOWAP.</sub>
