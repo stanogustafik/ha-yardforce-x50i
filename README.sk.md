@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-orange.svg" alt="HACS Custom"></a>
+  <a href="https://www.home-assistant.io/integrations/marketplace/"><img src="https://img.shields.io/badge/Marketplace-Custom-orange.svg" alt="Marketplace: custom repository"></a>
   <img src="https://img.shields.io/github/v/release/zapny-ha/zapny-yardforce" alt="Release">
 </p>
 
@@ -70,13 +70,16 @@ python tools/probe.py 192.168.1.50  # adresa kosačky v domácej sieti
 python tools/probe.py               # pripojenie na hotspot kosačky
 ```
 
-## Inštalácia cez HACS
+## Inštalácia cez Marketplace
 
-1. HACS → ⋮ → **Vlastné repozitáre** → vlož `https://github.com/zapny-ha/zapny-yardforce` →
-   typ **Integrácia**.
+1. Otvor **Nastavenia → Marketplace**, vyber **Pridať z odkazu** a vlož
+   `https://github.com/zapny-ha/zapny-yardforce`.
 2. Nainštaluj **Zapny Yardforce** a reštartuj Home Assistant.
 3. **Nastavenia → Zariadenia a služby → Pridať integráciu → Zapny Yardforce**, vyber spojenie a
    potom model.
+
+V Home Assistante 2026.10 a staršom pridaj ten istý odkaz v HACS cez **Vlastné repozitáre**, typ
+**Integration**.
 
 **Aktualizácia z verzie 0.8.0 alebo staršej:** integrácia má od verzie 0.9.0 nové vnútorné
 meno `zapny_yardforce`. Home Assistant ju berie ako novú, preto treba kosačku pridať znova a
@@ -84,7 +87,7 @@ znova nastaviť rozvrh.
 
 1. Zapíš si časy rozvrhu a možnosti integrácie.
 2. V **Nastavenia → Zariadenia a služby** odstráň starý záznam kosačky.
-3. Aktualizuj integráciu v HACS a reštartuj Home Assistant.
+3. Aktualizuj integráciu v Marketplace a reštartuj Home Assistant.
 4. Pridaj **Zapny Yardforce** znova podľa kroku 3 vyššie, potom nastav možnosti a rozvrh.
 5. Skontroluj ID entít v kartách a automatizáciách. Ak používaš kartu rozvrhu, zmeň jej `type`
    na `custom:zapny-yardforce-schedule-card`.
