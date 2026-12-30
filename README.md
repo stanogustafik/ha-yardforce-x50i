@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-orange.svg" alt="HACS Custom"></a>
+  <a href="https://www.home-assistant.io/integrations/marketplace/"><img src="https://img.shields.io/badge/Marketplace-Custom-orange.svg" alt="Marketplace: custom repository"></a>
   <img src="https://img.shields.io/github/v/release/zapny-ha/zapny-yardforce" alt="Release">
 </p>
 
@@ -74,11 +74,14 @@ python tools/probe.py               # connected to the mower's hotspot
 
 ## Installation
 
-1. In HACS, open the menu, choose **Custom repositories** and add
-   `https://github.com/zapny-ha/zapny-yardforce` as an **Integration**.
-2. Download **Zapny Yardforce** and restart Home Assistant.
+1. Go to **Settings > Marketplace**, select **Add from link** and enter
+   `https://github.com/zapny-ha/zapny-yardforce`.
+2. Install **Zapny Yardforce** and restart Home Assistant.
 3. Go to **Settings > Devices & services > Add integration**, choose **Zapny Yardforce**,
    pick the connection and then the model.
+
+On Home Assistant 2026.10 or older, add the same link in HACS under **Custom repositories**,
+type **Integration**.
 
 **Updating from 0.8.0 or older:** the integration has a new internal name, `zapny_yardforce`,
 since 0.9.0. Home Assistant treats it as a new integration, so the mower has to be added
@@ -86,7 +89,7 @@ again and the schedule set again.
 
 1. Write down the times of the schedule and the integration's options.
 2. In **Settings > Devices & services**, delete the mower's old entry.
-3. Update the integration in HACS and restart Home Assistant.
+3. Update the integration in the Marketplace and restart Home Assistant.
 4. Add **Zapny Yardforce** again, as in step 3 above, then set the options and the schedule.
 5. Check the entity IDs in your cards and automations. If you use the schedule card, change
    its `type` to `custom:zapny-yardforce-schedule-card`.
