@@ -205,6 +205,10 @@ Parts are adapted from [cloudhawk-mower](https://github.com/nathanmarlor/cloudha
 (MIT), see
 [THIRD_PARTY_NOTICES.md](custom_components/zapny_yardforce/THIRD_PARTY_NOTICES.md).
 
+## License
+
+[MIT](LICENSE)
+
 ---
 
 <sub>Zapny is an independent project and is not affiliated with Home Assistant, Nabu Casa, Yard Force or MOWAP.</sub>
