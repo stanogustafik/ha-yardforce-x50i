@@ -61,7 +61,7 @@ const TEXTS = {
     cardDescription: "Shows and edits when Home Assistant starts the mower.",
     ownTitle: "The mower has its own schedule too",
     ownText:
-      "It may start the mower at other times than Home Assistant. To leave the mowing to Home Assistant, turn off all mowing days in the MOWAP app.",
+      "The mower follows it while this schedule is off. Once you turn this one on, Home Assistant writes its own times into the mower every day. Turning it off puts these back.",
   },
   sk: {
     title: "Rozvrh kosenia",
@@ -120,7 +120,7 @@ const TEXTS = {
     cardDescription: "Zobrazí a upraví, kedy Home Assistant spustí kosačku.",
     ownTitle: "Aj kosačka má uložený vlastný rozvrh",
     ownText:
-      "Môže ju spustiť aj v inom čase než Home Assistant. Ak má kosenie riadiť iba Home Assistant, vypnite v aplikácii MOWAP všetky dni kosenia.",
+      "Riadi sa ním, kým je tento rozvrh vypnutý. Keď ho zapnete, Home Assistant bude do kosačky každý deň zapisovať svoje časy. Po vypnutí vráti tieto.",
   },
 };
 
@@ -380,7 +380,7 @@ class ScheduleView extends HTMLElement {
     return [
       this._heading(mower),
       this._status(mower),
-      this._ownSchedule(this._own.get(id)),
+      mower.enabled ? "" : this._ownSchedule(this._own.get(id)),
       this._week(mower, days),
       el(
         "div",

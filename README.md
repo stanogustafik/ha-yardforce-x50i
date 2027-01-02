@@ -139,16 +139,26 @@ each day there and turn the schedule on. It is off after installation.
   before the end of the scheduled time. A start in Home Assistant works in any weather. An
   unavailable entity counts as dry. The panel and the card always show what the chosen
   entities report, also while the schedule is off.
-- A start is skipped when the mower reports a problem or cannot be started within
-  5 minutes, so it does not set off when somebody switches it on later.
-- Nothing is started while Home Assistant is not running, and a missed start is not made up
-  for. A due return is, for up to an hour.
-- The mower can store a schedule of its own, which may start it at other times. The panel
-  shows it. Turn off all mowing days in the MOWAP app to avoid this.
+- The mower refuses to start outside the working hours stored in it ("Outside mowing
+  hours"). So while the schedule is on, Home Assistant writes the times of the current day
+  into the mower every day, turns that day on and sets its clock. It does so after
+  midnight, or as soon as the mower can be reached, and within a minute after you change
+  the schedule. You can see the times in the MOWAP app. Change them only in Home Assistant.
+- The mower has one set of times for all days, so it always holds only one day, with at most
+  three times. If a day has more, the later ones follow when the earlier ones are over.
+- While it is wet, the mower gets no hours, so that it does not go out by itself.
+- Turning the schedule off puts back the hours that were in the mower before. Do that before
+  you remove the integration.
+- A start by hand works at any time. Outside the hours the mower gets 3 more, until midnight
+  at the latest. If you send it back by hand, it stays in until the next scheduled time.
+- If you add a time that is already running, the mower starts within a minute.
+- Home Assistant does not start the mower when it reports a problem or cannot be reached
+  within 5 minutes, nor after Home Assistant itself was off. The mower may still go out by
+  itself, because it knows the times of the day. Keep that in mind when you switch it on.
+- A missed return is made up for, for up to an hour.
 
-Two things are still to be confirmed on a real mower: that it starts on command while its
-own schedule is off, and whether it goes on mowing after recharging within a scheduled
-time.
+It is still to be confirmed on a real mower whether it goes on mowing after recharging
+within a scheduled time.
 
 The switches and bars use the Zapny amber. To change it, set `zapny-theme-accent` in your
 theme, for example `zapny-theme-accent: "#4caf50"`.
@@ -164,6 +174,21 @@ The integration never sends a factory reset or a firmware update.
 
 Enable debug logging on the integration page to record all traffic with the mower. The log
 contains the mower's MAC address, but neither the password nor its hash.
+
+### Why there is no local control yet (beta)
+
+A mower connected through the cloud can also be tried on the home network, to find out why
+direct control does not work there. In the integration's options, enter the **Mower's
+address at home**. Leave the field empty to turn this off.
+
+- Home Assistant then tries ports 8088 and 5000 every 5 minutes and after each change the
+  cloud reports. It listens, asks for the state and writes down everything it hears. It
+  never sends a command that moves the mower or changes a setting.
+- The entities still use only the cloud. A failed attempt does not affect them.
+- To get the log, open **Settings > Devices & services > Zapny Yardforce**, then ⋮ next to
+  the mower and **Download diagnostics**. The same text is in the configuration folder in
+  `zapny_yardforce_local_<MAC>.log`. It contains the mower's IP and MAC address, but nothing
+  about the account. It holds at most about 1 MB and is deleted together with the mower.
 
 ## Support
 

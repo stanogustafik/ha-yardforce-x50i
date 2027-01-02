@@ -192,13 +192,13 @@ class MowerCoordinator(DataUpdateCoordinator[MowerData]):
 
     async def async_execute(self, command: Awaitable[None]) -> None:
         """Run a client command and read the resulting state."""
-        with _translated_errors():
+        with translated_errors():
             await command
         await self.async_request_refresh()
 
     async def async_change(self, command: Awaitable[None], *reads: Command) -> None:
         """Change a setting and read back what the mower made of it."""
-        with _translated_errors():
+        with translated_errors():
             await command
             for read in reads:
                 await self.client.request(read)
@@ -206,7 +206,7 @@ class MowerCoordinator(DataUpdateCoordinator[MowerData]):
 
 
 @contextmanager
-def _translated_errors() -> Iterator[None]:
+def translated_errors() -> Iterator[None]:
     """Turn errors of the client into errors for the user."""
     try:
         yield
