@@ -67,6 +67,7 @@ async def test_update_sends_only_reads(
 
 
 async def test_start_stop_dock(mower: SimulatedMower, client: MowerClient) -> None:
+    mower.enforces_hours = False
     for action, activity in (
         (client.start, Activity.MOWING),
         (client.stop, Activity.PAUSED),

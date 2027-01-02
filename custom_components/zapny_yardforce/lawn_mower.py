@@ -47,7 +47,7 @@ class YardForceMower(MowerEntity, LawnMowerEntity):
 
     async def async_start_mowing(self) -> None:
         """Start mowing."""
-        self._schedule.async_started_by_user()
+        await self._schedule.async_prepare_manual_run()
         await self.coordinator.async_execute(self.coordinator.client.start())
 
     async def async_pause(self) -> None:
@@ -57,3 +57,4 @@ class YardForceMower(MowerEntity, LawnMowerEntity):
     async def async_dock(self) -> None:
         """Send the mower to the charging station."""
         await self.coordinator.async_execute(self.coordinator.client.dock())
+        await self._schedule.async_docked_by_user()

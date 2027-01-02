@@ -223,10 +223,12 @@ class MowerClient:
         """Set mowing days, numbered like `date.weekday()`."""
         await self.request(Command.SET_CUT_DAYS, encode_cut_days(days))
 
-    async def set_schedule_interval(self, index: int, interval: TimeInterval) -> None:
+    async def set_schedule_interval(
+        self, index: int, interval: TimeInterval, *, check: bool = True
+    ) -> None:
         """Set one of the three mowing intervals (index 0 to 2)."""
         await self.request(
-            Command.SET_SCHEDULE, encode_schedule_interval(index, interval)
+            Command.SET_SCHEDULE, encode_schedule_interval(index, interval, check=check)
         )
 
     async def set_rain_sensor(self, enabled: bool) -> None:

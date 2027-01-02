@@ -154,8 +154,10 @@ async def _ws_save(
 async def _ws_mower_schedule(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Return the schedule stored in the mower, or null if it cannot be read."""
+    """Return the mower's own schedule, or null if it has none or cannot be read."""
     if (entry := _get_entry(hass, connection, msg)) is None:
         return
-    result = await entry.runtime_data.coordinator.async_read_mower_schedule()
+    result = None
+    if entry.runtime_data.schedule.hours.taken is None:
+        result = await entry.runtime_data.coordinator.async_read_mower_schedule()
     connection.send_result(msg["id"], result)

@@ -189,15 +189,18 @@ def encode_cut_days(days: Collection[int]) -> bytes:
     return bytes((sum(1 << (day + 1) % 7 for day in set(days)),))
 
 
-def encode_schedule_interval(index: int, interval: TimeInterval) -> bytes:
+def encode_schedule_interval(
+    index: int, interval: TimeInterval, *, check: bool = True
+) -> bytes:
     """Encode one interval. The app writes each of the three separately.
 
     `EMPTY_INTERVAL` is accepted so that a schedule can be written back as it was read.
     The app itself never sends it, so clearing an interval this way is unproven.
+    Without `check` any interval is accepted, to write back what the mower reported.
     """
     if index not in range(SCHEDULE_INTERVALS):
         raise ValueError(f"Interval index must be 0 to {SCHEDULE_INTERVALS - 1}")
-    if interval != EMPTY_INTERVAL and interval.start >= interval.end:
+    if check and interval != EMPTY_INTERVAL and interval.start >= interval.end:
         raise ValueError("The interval must end after it starts")
     return bytes(
         (

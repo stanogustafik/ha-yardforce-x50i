@@ -116,6 +116,7 @@ async def test_sign_in_errors(
 async def test_reads_and_commands(
     cloud: SimulatedCloud, caplog: pytest.LogCaptureFixture
 ) -> None:
+    cloud.enforces_hours = False
     caplog.set_level(logging.DEBUG)
     async with create(cloud) as client:
         data = await client.update()
