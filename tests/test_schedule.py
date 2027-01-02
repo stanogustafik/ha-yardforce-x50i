@@ -69,7 +69,7 @@ def local(clock: str) -> datetime:
 
 
 @pytest.fixture
-def run_to(entry: MockConfigEntry, clock: Clock) -> RunTo:
+def run_to(entry: MockConfigEntry, clock: Clock, mower: SimulatedMower) -> RunTo:
     """Let time pass, with one poll and one tick each minute.
 
     Home Assistant's timers are not used, because moving them would also expire the
@@ -79,6 +79,7 @@ def run_to(entry: MockConfigEntry, clock: Clock) -> RunTo:
     async def run(until: str) -> None:
         while clock.now < local(until):
             clock.now += timedelta(minutes=1)
+            mower.advance_clock()
             await entry.runtime_data.coordinator.async_refresh()
             await entry.runtime_data.schedule.async_tick(clock.now)
 

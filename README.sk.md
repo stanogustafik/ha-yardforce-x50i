@@ -135,15 +135,25 @@ rozvrh zapneš. Po inštalácii je vypnutý.
   Začne alebo pokračuje, ak uschne aspoň 15 minút pred koncom plánovaného času. Ručný štart
   v Home Assistante funguje za každého počasia. Nedostupná entita sa berie ako sucho. Panel
   aj karta ukazujú hodnoty vybraných entít aj pri vypnutom rozvrhu.
-- Štart sa vynechá, keď kosačka hlási problém alebo sa nedá spustiť do 5 minút. Nevyrazí
-  teda, keď ju niekto zapne neskôr.
-- Kým Home Assistant nebeží, nič sa nespustí a zmeškaný štart sa nenahrádza. Návrat sa
-  dobehne, najviac do hodiny.
-- Kosačka môže mať uložený vlastný rozvrh a spustiť sa v inom čase. Panel ho ukáže. Aby sa to
-  nestalo, vypni v aplikácii MOWAP všetky dni kosenia.
+- Mimo pracovného času, ktorý má kosačka uložený v sebe, sa odmietne spustiť („Mimo času
+  kosenia“). Kým je rozvrh zapnutý, Home Assistant preto do nej každý deň zapíše časy
+  daného dňa, zapne tento deň a nastaví hodiny. Urobí to po polnoci alebo hneď, ako je
+  kosačka dostupná, a do minúty po zmene rozvrhu. Časy uvidíš aj v aplikácii MOWAP. Meň ich
+  iba v Home Assistante.
+- Kosačka má jednu sadu časov pre všetky dni, preto v nej je vždy iba jeden deň a najviac tri
+  časy. Ak ich má deň viac, neskoršie sa zapíšu, keď skoršie uplynú.
+- Kým je mokro, kosačka nemá žiadny pracovný čas, aby nevyšla sama.
+- Po vypnutí rozvrhu sa vráti pracovný čas, ktorý bol v kosačke predtým. Urob to skôr, než
+  integráciu odstrániš.
+- Ručný štart funguje kedykoľvek. Mimo rozvrhu kosačka dostane 3 hodiny, najviac do polnoci.
+  Ak ju ručne pošleš späť, ostane v stanici do ďalšieho plánovaného času.
+- Ak pridáš čas, ktorý práve beží, kosačka sa spustí do minúty.
+- Home Assistant kosačku nespustí, ak hlási problém alebo je vyše 5 minút nedostupná, ani po
+  výpadku samotného Home Assistanta. Kosačka však môže vyjsť sama, lebo časy dňa pozná. Mysli
+  na to, keď ju zapínaš.
+- Zmeškaný návrat sa dobehne, najviac do hodiny.
 
-Na skutočnej kosačke treba ešte potvrdiť dve veci: že sa na príkaz spustí aj s vypnutým
-vlastným rozvrhom a či po nabití v plánovanom čase pokračuje v kosení.
+Na skutočnej kosačke treba ešte potvrdiť, či po nabití v plánovanom čase pokračuje v kosení.
 
 Prepínače a pásiky majú jantárovú farbu Zapny. Zmeníš ju v téme cez `zapny-theme-accent`,
 napríklad `zapny-theme-accent: "#4caf50"`.
