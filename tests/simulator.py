@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterable
+from datetime import date, datetime, timedelta
 import json
 
 from aiohttp import web
@@ -39,6 +40,7 @@ class SimulatedMower:
             0x56: b"\x1e",
             0x32: b"\x00\xb4",
         }
+        self.enforces_hours = True
         self.heartbeat_reply: int | None = 5
         self.silent_commands: set[int] = set()
         self.split_replies = False
@@ -121,8 +123,28 @@ class SimulatedMower:
         if command in self.silent_commands:
             return
         self._write(frame(0, command, self.mac + self._execute(command, data)))
-        if command in (0x05, 0x06, 0x29):
+        if command == 0x05 and self.enforces_hours and not self._working_hours():
+            self.set_state(9)  # spare time, as reported from a real X50i
+        elif command in (0x05, 0x06, 0x29):
             self.set_state({0x05: 12, 0x06: 1, 0x29: 14}[command])
+
+    def advance_clock(self) -> None:
+        """Let a minute pass on the mower's own clock."""
+        today, now = self.values[0x19], self.values[0x1B]
+        year = int.from_bytes(today[:2], "big")
+        later = datetime(year, *today[2:], *now) + timedelta(minutes=1)
+        self.values[0x19] = later.year.to_bytes(2, "big") + bytes(
+            (later.month, later.day)
+        )
+        self.values[0x1B] = bytes((later.hour, later.minute))
+
+    def _working_hours(self) -> bool:
+        """Whether the mower's own hours allow mowing, judged by its own clock."""
+        today, now, hours = self.values[0x19], self.values[0x1B], self.values[0x13]
+        day = date(int.from_bytes(today[:2], "big"), today[2], today[3])
+        return bool(self.values[0x11][0] >> day.isoweekday() % 7 & 1) and any(
+            hours[i : i + 2] <= now < hours[i + 2 : i + 4] for i in range(0, 12, 4)
+        )
 
     def _execute(self, command: int, data: bytes) -> bytes:
         if command == 0x30:
